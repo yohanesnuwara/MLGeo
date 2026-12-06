@@ -1,0 +1,15 @@
+# REJECTED (pass A6 made both wells worse: 11A 4.11->4.20, 1B 4.05->4.28; double-counts the A1 knee).
+# Not part of the final Track A network.
+# Track A, step 4 (on top of A0-A3).  Neutron-density crossover (light hydrocarbon / gas effect).
+# Data statistics, both wells: at the same NPHI (0.15-0.3), samples with negative separation
+# sep = NPHI - phiD  (phiD = (2.65 - RHOB)/1.65) have DT 5-8 us/ft higher (11A: 84.8 vs 76.2, 95.1 vs 87.6;
+# 1B: 83.2 vs 76.6).  In crossover the neutron under-reads porosity, so true porosity is nearer phiD and
+# the 0.75-neutron Wyllie mix in A0 is too fast.  Add ~+4 us/ft when sep < 0.
+# sep in z:  0.05291 + 0.0967 zN + 0.092727 zD
+# Unit 5: s5 = tanh(-sep / 0.02) = tanh(-4.835 zN - 4.636 zD - 2.6455);  correction = 2 + 2 s5  (0 -> +4)
+W1[0, 5] = -4.835
+W1[1, 5] = -4.636
+b1[5] = -2.6455
+W2[5, 5] = 0.1
+W3[5, 0] = 20.0
+b3[0] += 2.0

@@ -1,0 +1,13 @@
+# Track A, step 2 (on top of A0, A1).
+# NOTE: residuals reported by the harness are (prediction - truth).  Pass 3 used W3[3,0] = -20 because I
+# mixed this up with my own (truth - prediction) data statistics; it made 1B worse (RMSE 4.53 -> 5.52)
+# and the LRT residual trend grew instead of shrinking.  Corrected here.
+# Pass 2 (1B, after A1): residual +2.8 at log10(RT) < 0.1 (over-predicted) and -2..-3.6 above 0.24
+# (under-predicted).  11A shows a weaker version of the same trend, so take a compromise amplitude 1.5.
+# Unit 3: s3 = tanh((LRT - 0.15)/0.1);  in z:  4.77 zR + 3.04 ;  correction = +1.5 s3  (-1.5 -> +1.5 us/ft)
+W1[3, 3] = 4.77
+b1[3] = 3.04
+W2[3, 3] = 0.1
+W3[3, 0] = 15.0
+# Both wells read ~1.2-2.0 too low on average after A1  ->  raise the output bias by 1.5
+b3[0] += 1.5

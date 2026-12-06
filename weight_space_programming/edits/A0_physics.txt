@@ -1,0 +1,17 @@
+# Track A, step 0: write a DT network from all-zero weights using petrophysics only.
+# No data, no feedback.  Written by the LLM editor.
+#
+# Wyllie time-average:  DT = phi*DTf + (1-phi)*DTma,  DTma = 55.5 us/ft (sandstone), DTf = 189 us/ft (brine)
+# Porosity: neutron-weighted neutron-density average  phi = 0.75*NPHI + 0.25*phiD,
+#           phiD = (2.65 - RHOB)/1.65   (neutron is weighted up because it also sees clay-bound
+#           water, which slows sonic in shales the way density porosity does not show)
+# With z = (x - MU)/SD:  NPHI = 0.162 + 0.0967 zN ;  RHOB = 2.47 + 0.153 zD
+#   phi = 0.1488 + 0.0725 zN - 0.0232 zD
+#   DT  = 55.5 + 133.5 phi = 75.37 + 9.68 zN - 3.09 zD
+# Implementation: one "linear" tanh unit per layer.  Input weights scaled by k = 0.005 keep tanh
+# in its linear range (|arg| < 0.2 for z up to 4), the output weight 1/k = 200 undoes the scale.
+W1[0, 0] = 0.0484      # 0.005 * 9.68   (NPHI)
+W1[1, 0] = -0.01545    # 0.005 * -3.09  (RHOB)
+W2[0, 0] = 1.0         # pass-through
+W3[0, 0] = 200.0       # 1/k
+b3[0] = 75.37          # DT at the mean log values

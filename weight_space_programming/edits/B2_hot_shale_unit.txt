@@ -1,0 +1,22 @@
+# Track B, step 2 (on top of B1).  Diagnosis: the network's GR pathway (layer-1 units 7 and 12, GR
+# weights -1.72 / +1.70) saturates by ~80 API, so hot shale (GR 130-300, rare in 11A, common in 1B)
+# gets no extra DT: pass B2 residual -4.8 for GR > 126 and for NPHI > 0.31.
+# Fix: take over the two least-used units and wire a dedicated hot-shale switch through them.
+#   layer-1 unit 27: downstream gain |W2[27,:].W3| = 0.61 (smallest);  mean activation on 11A = -0.573
+#   layer-2 unit 31: output weight W3[31] = -0.54 (smallest);           mean activation on 11A = +0.453
+# 1) free layer-1 unit 27: fold its mean output into the layer-2 biases, then cut it
+b2[:] += W2[27, :] * -0.573
+W2[27, :] = 0
+# 2) free layer-2 unit 31: fold its mean output into the output bias, then cut it
+b3[0] += W3[31, 0] * 0.453
+W3[31, 0] = 0
+W2[:, 31] = 0
+b2[31] = 0
+# 3) new hot-shale detector in unit 27:  s = tanh((GR - 130)/20)  ->  in z: 2.57 zG - 4.89
+W1[:, 27] = 0
+W1[2, 27] = 2.57
+b1[27] = -4.89
+# 4) pass it through layer-2 unit 31 in the linear range and add  2.5 + 2.5 s  (0 -> +5 us/ft)
+W2[27, 31] = 0.1
+W3[31, 0] = 25.0
+b3[0] += 2.5
