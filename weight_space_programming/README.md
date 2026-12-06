@@ -24,7 +24,15 @@ assignment statement in `edits/*.txt`, applied by `harness.py`.
 | B1 caliper input cut | 4.42 | 0.911 |
 | B2 hot-shale unit takeover (WIP) | 4.26 | 0.917 |
 
+TabPFN v3.5 (pretrained, no fine-tuning, 11A as context, every 4th sample): RMSE 4.47, R2 0.909 on 1B.
+
 Remaining: revise B2, blind-test all models on 1A, final write-up.
+
+## Figures (`python make_figures.py`)
+
+![DT prediction](figures/fig1_dt_prediction.png)
+![Iterations](figures/fig2_iterations.png)
+![Track B edits](figures/fig3_trackB_edits.png)
 
 ## Reproduce
 
