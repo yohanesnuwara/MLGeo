@@ -222,3 +222,18 @@ goalposts, so the rule stands.  Passes used: 7 of 12.
 Neither is a flaw in the network that an edit to its shared weights can fix, and the one shared mechanism found
 (out-of-range inputs) did not explain the F-10 error.  The MLP was different: it had a specific, fixable flaw in
 one weight row (reliance on the caliper), and editing that row worked on the blind well.
+
+**Passes 8-9: the bad F-10 sonic zone removed (at the user's request).**
+
+The rule is `cv_harness.bad_sonic`, committed before these runs and applied to all wells alike.  A 10 m interval is
+flagged if its median DT is more than 10 us/ft faster than the density-neutron Wyllie estimate.  It flags only
+15_9-F-10 MD 5200-5260 m (394 rows).  Those rows are removed from both context and target, so all three folds
+change.
+
+| | F-1 | F-11 | F-10 | mean |
+|---|---|---|---|---|
+| unedited | 4.495 | **4.339** | **4.466** | 4.434 |
+| T5 | **4.401** | 4.357 | 4.531 | 4.430 |
+
+Without the bad zone, TabPFN's F-10 error halves (8.46 -> 4.47), so that zone was the F-10 problem.  T5 is still
+rejected: it is better on F-1 and worse on F-11 and F-10, and the mean is unchanged.  Passes used: 9 of 12.
