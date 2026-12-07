@@ -280,3 +280,9 @@ So far, then: TabPFN weight edits can change cross-well accuracy a lot (up to -0
 edit found here improved a well that was not used to choose it.  Every well with sonic in these two repositories
 has now been used.  A fair further test needs a new well.  The public Volve release has more wells with sonic
 than the seven used here.
+
+![TabPFN weights before / after / delta](figures/fig4_tabpfn_weights.png)
+
+`python make_weight_figure.py` draws the two kinds of tensor changed by the chosen TabPFN edit (track E, pass 9).
+For each it shows the pretrained values, the edited values and the difference.  1,152 of about 219M parameters
+change.
