@@ -344,11 +344,12 @@ fresh wells the edit helps:
 * MAE is lower on all three wells, both seeds.
 * RMSE is lower on 19A (-6.1%), 19BT2 (-2.3%) and 19SR without the flag (-2.5%).
 
-On 19SR the edit shifts predictions down by about 0.7 us/ft.  With all rows that shift cancels the unedited
-model's positive bias.  Once the bad-sonic rows are removed, the unedited model is already unbiased and the shift
-becomes an error.  The shift is larger than the whole RMSE change, so the RMSE loss in the primary score probably
-comes from a constant offset that the edit introduces.  This is a hypothesis only.  Correcting it now would mean
-tuning on the test well, so it was not done.
+On 19SR the edit shifts predictions down by about 0.7 us/ft.  With all rows, that shift cancels most of the unedited
+model's positive bias.  With the bad-sonic rows removed, the unedited model is already unbiased, so the shift
+becomes an error.  It explains only a small part of the loss, though.  With the offset taken out, the error spread
+still rises from 7.392 to 7.522, so about 0.13 of the 0.17 increase comes from how the errors are scattered, not
+from the offset.  Nothing was corrected after seeing these numbers, because that would mean tuning on the test
+well.
 
 What the fresh wells show:
 
