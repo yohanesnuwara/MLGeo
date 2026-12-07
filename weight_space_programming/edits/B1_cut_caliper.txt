@@ -1,0 +1,5 @@
+# Track B, step 1 (on the Adam-pretrained 11A network).  Diagnosis from the weights:
+# the linearised input->output gain on CALI is -13 us/ft per z, but CALI is a near-constant bit-size
+# reading (sd 0.04 in) with no petrophysical link to DT; it is a well-specific shortcut learned on 11A.
+# 1B's mean CALI is +0.7 z above 11A's, which shifts every 1B prediction.  Cut the caliper input.
+W1[5, :] = 0

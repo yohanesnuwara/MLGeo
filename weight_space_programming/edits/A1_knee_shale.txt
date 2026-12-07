@@ -1,0 +1,25 @@
+# Track A, step 1 (applied on top of A0).  Informed by binned data statistics of 11A and 1B and by
+# practice pass 1 (A0: RMSE 6.9, bias -4.7, residual -10 in shales).
+#
+# Pass-through convention for a nonlinear layer-1 unit j with output in [-1, 1]:
+#   W2[j, j] = 0.1  ->  h2_j = tanh(0.1 h1_j) ~= 0.1 h1_j  (error < 0.4 %)  ->  W3[j] = 10 * amplitude
+#
+# Unit 1: porosity "knee".  Wyllie is too slow-rock (too low DT) once NPHI > ~0.16: the response of
+#   sonic to porosity is convex (Raymer-like), residual ~0 below 0.15 and ~+5 above 0.2.
+#   s1 = tanh((NPHI - 0.17)/0.03);  in z:  3.223 zN - 0.267
+#   correction = 2.5 + 2.5 s1   (0 -> +5 us/ft)
+W1[0, 1] = 3.223
+b1[1] = -0.267
+W2[1, 1] = 0.1
+W3[1, 0] = 25.0
+#
+# Unit 2: hot shale.  GR > ~130 with high NPHI is under-predicted by a further ~5 (both wells).
+#   s2 = tanh((GR - 130)/20);  in z:  2.57 zG - 4.89
+#   correction = 2.5 + 2.5 s2   (0 -> +5 us/ft)
+W1[2, 2] = 2.57
+b1[2] = -4.89
+W2[2, 2] = 0.1
+W3[2, 0] = 25.0
+#
+# Bias: 75.37 + 2.5 (unit 1 midpoint) + 2.5 (unit 2 midpoint)
+b3[0] = 80.37

@@ -2,6 +2,46 @@
 
 This repository is my exploration on bringing machine learning to geoscience use cases. One of the datasets is Volve oil field open dataset disclosed by Equinor since 2018. For more information about this dataset and how to access the original database, see [here](https://www.equinor.com/en/how-and-why/digitalisation-in-our-dna/volve-field-data-village-download.html).
 
+## Can an LLM modify weights of neural network for DT log prediction? ([folder](weight_space_programming))
+
+**Idea:** In this experiment the LLM does not train a model.  Instead it reads a network's weights, diagnoses a
+flaw, and edits specific weights by hand: no gradient descent, no fitting to the target log.  The method follows
+[Sparks of Weight Space Programming](https://github.com/RikiyaT/lm_understand-logs).  Each edited model is
+compared with the unedited one on wells held out from all tuning, using the same inputs.  The pass/fail rule is
+fixed before the test well is scored.
+
+**Setup:**
+
+* Volve wells 15/9-F-1, F-1A, F-1B, F-11A, F-11T2, F-10 and F-5 are used for design and blind tests.
+* Wells 15/9-19 SR, 19A and 19BT2 are kept as fresh wells that were never looked at during design.
+* Inputs: NPHI, RHOB, GR, RT, PEF and CALI.  Target: DT.
+* Models: a small MLP (6-32-32-1) and TabPFN v3.5 (~219M weights).
+
+**Result:**
+
+* **MLP:** one edit, cutting the caliper input (`W1[5, :] = 0`), lowered blind-well (F-5) RMSE from 8.17 to
+  6.56 µs/ft (-20%), on all 5 seeds.
+* **TabPFN:** two edits change 1,152 of its ~219M weights:
+  * the cell embedder's unbounded value path is switched off;
+  * the attention is told the context holds fewer independent rows than it does, because well-log rows are
+    autocorrelated.
+
+  MAE improved on every fresh well.  RMSE improved on 19A (-6.1%) and 19BT2 (-2.3%).  On the pre-registered
+  primary well, 19SR with bad sonic removed, RMSE rose from 7.39 to 7.56, so the TabPFN claim is only partly
+  supported.
+
+![Edited vs unedited](weight_space_programming/figures/fig5_summary.png)
+
+![TabPFN weights before / after / delta](weight_space_programming/figures/fig4_tabpfn_weights.png)
+
+Early phase: before any editing, the LLM wrote a whole network by hand, with 21 non-zero weights based on the Wyllie
+equation and no gradients.  On practice well 15/9-F-1B it matched or beat TabPFN and an Adam-trained net:
+
+![DT prediction](weight_space_programming/figures/fig1_dt_prediction.png)
+
+The full lab notebook, with every pass, rejected edit and caveat, is in
+[weight_space_programming/NOTEBOOK.md](weight_space_programming/NOTEBOOK.md).
+
 ## P-sonic (DT) log prediction in well 15/9-F-11B and 15/9-F-1C ([Notebook](https://github.com/yohanesnuwara/volve-machine-learning/blob/main/notebook/volve_p_sonic_prediction_final.ipynb))
 
 > I was glad to be invited by NEUSTRA community in collaboration w/ SPE Alexandria University in Egypt in October 29, 2020, where I shared this work and presented a demo. You can see the notebook [here](https://github.com/yohanesnuwara/volve-machine-learning/blob/main/notebook/demo_volve_soniclog_prediction.ipynb) as a shortened version from the original notebook above.
