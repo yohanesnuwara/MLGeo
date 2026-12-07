@@ -1,0 +1,19 @@
+"""One CV7 pass: run the model on the 3 design folds and keep predictions + head activations for diagnosis.
+    python cv_read.py "note" [EDIT...]
+Saves log/cv7_passN_pred.npz (predictions per fold) and, outside the repo, the activations."""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+import cv_harness as C
+
+note, edits = sys.argv[1], sys.argv[2:]
+res, preds, acts = C.run(edits, note=note, read=["head_norm", "logits"])
+C.show(res)
+n = C._count()
+np.savez(C.H.LOG / f"cv7_pass{n}_pred.npz", **{k: v for k, v in preds.items()})
+out = Path("/tmp/claude-0/s/968802985917/scratchpad") / f"cv7_pass{n}_acts.npz"
+np.savez(out, **{f"{f}_{k}": v.astype(np.float16) for f, a in acts.items() for k, v in a.items()})
+for f, a in acts.items():
+    print(f, {k: v.shape for k, v in a.items()})

@@ -177,3 +177,48 @@ input change for TabPFN, and it is not reported as a weight edit.
   RMSE on the blind well F-5 for every training seed.
 * **Not shown for TabPFN.** The only TabPFN weight edit tried across wells (T1) did not generalise.  The fix that
   does help, removing the caliper, cannot be written in TabPFN's shared weights.
+
+### TabPFN, continued: diagnosis, then one shared-weight edit (CV7 passes 6-7)
+
+**Pass 6: read the unedited model.** Predictions are in `log/cv7_pass6_pred.npz`, made by `cv_read.py`.
+
+* F-1 and F-11 folds (RMSE about 4.4): the remaining errors are shale offsets with opposite signs.
+  * F-1 fold: +2.0 at high GR, slope of truth on prediction 0.92.
+  * F-11 fold: -3.6 at high GR, slope 1.14.
+  * There is no error shared by the folds for a column-agnostic edit to remove.
+* F-10 fold (RMSE 8.46):
+  * 13% of its rows carry 79% of the squared error.  They sit in a zone near the bottom of the well
+    (MD 5150-5260 m, inclination about 55 deg).
+  * In that zone: RHOB 2.26, NPHI 0.21, deep resistivity about 0.35 ohm-m, PEF 2.7, but measured DT is
+    63 us/ft.  The Wyllie physics equation gives 85 and TabPFN gives 86.
+  * Context rows that look like this have DT around 94.
+  * DT there is inconsistent with the density and neutron logs.  No context-based method can learn it.
+  * Above MD 5077 m, TabPFN's F-10 RMSE is 4.64.
+* F-10 is also the only fold whose inputs leave the context's range: the caliper in 88% of rows, PEF in 30%.
+
+**Pass 7, edit `edits_tabpfn/T5_rank_only_cells.py`.** Encode every cell by its rank among the context rows.
+The edit switches off two paths:
+
+* the Fourier value path: `x_embed.fourier.in_linear` set to 0;
+* the linear-z columns of `x_embed.metadata_linear`.
+
+An out-of-range value then reads as the context's extreme, for every column alike.  It is the weight-space form
+of clipping each input to the context range.
+
+| | F-1 | F-11 | F-10 | F-10 above MD 5077 | F-10, caliper in range |
+|---|---|---|---|---|---|
+| unedited | 4.485 | 4.305 | 8.464 | 4.64 | 5.73 |
+| T5 | **4.428** | 4.349 | 9.185 | **4.49** | **4.39** |
+
+T5 is rejected: it is worse on F-11 and on F-10 as a whole.  It helps where the rocks are ordinary, but makes the
+anomalous F-10 zone worse (11.8 -> 13.1).  Excluding that zone after seeing the result would be moving the
+goalposts, so the rule stands.  Passes used: 7 of 12.
+
+**Conclusion for TabPFN.**  Across wells, TabPFN's error comes from two sources:
+
+* well-specific shale offsets, which point in opposite directions in different wells;
+* one zone whose sonic disagrees with its own density and neutron logs.
+
+Neither is a flaw in the network that an edit to its shared weights can fix, and the one shared mechanism found
+(out-of-range inputs) did not explain the F-10 error.  The MLP was different: it had a specific, fixable flaw in
+one weight row (reliance on the caliper), and editing that row worked on the blind well.
