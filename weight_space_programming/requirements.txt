@@ -1,0 +1,9 @@
+# versions used for the results in log/ (Python 3.13)
+numpy>=2.5
+pandas>=3.1
+scikit-learn>=1.9
+matplotlib>=3.11
+torch>=2.15
+safetensors>=0.8
+tabpfn==10.3.0
+lasio>=0.34
