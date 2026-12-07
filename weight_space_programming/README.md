@@ -85,3 +85,15 @@ python train_baselines.py
 python run_pass.py A 15 none edits/A0_physics.txt edits/A1_knee_shale.txt edits/A2_resistivity.txt edits/A3_clean_sand.txt --both
 ```
 (`run_pass.py` counts against the pass budget in `log/passes.jsonl`.)
+
+## After the blind test: can the TabPFN edit be fixed? (analysis only, no new edits)
+
+Hot shale (GR > 180, NPHI > 0.3) has the same RHOB (2.26-2.28), NPHI (0.44-0.45) and similar GR in all three
+wells, but DT 114.9 (11A), 119.5 (1B), 106.9 (1A).  The well averages line up with shale resistivity
+(log10 RT 0.43, 0.24, 0.64: more resistive = faster, as in Faust's relation), which suggested a
+resistivity-conditioned edit.  Checked before building it: within each well the trend is the opposite
+(1B shaly rock: DT 103 at log RT < 0.15 vs 122 at 0.3-0.45; 11A: 109 vs 118), and TabPFN's 1B error is largest at
+normal, not low, resistivity (-7.7 vs -4.3).  The between-well pattern rests on three points and is not
+supported inside the wells, so the edit was not built.  With the logs available here, the well-to-well shale
+offset is not predictable; an edit (or a training run) tuned on one practice well cannot learn it.
+What would: more wells with DT, edits accepted only if they improve every held-out well, and a fresh blind well.
