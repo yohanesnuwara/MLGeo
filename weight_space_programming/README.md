@@ -286,3 +286,34 @@ than the seven used here.
 `python make_weight_figure.py` draws the two kinds of tensor changed by the chosen TabPFN edit (track E, pass 9).
 For each it shows the pretrained values, the edited values and the difference.  1,152 of about 219M parameters
 change.
+
+### Nested test of the editing procedure (`nested_cv.py`, `log/nested.jsonl`)
+
+What is claimed here is a procedure, not one fixed edit.  The procedure uses only the wells you are given to choose
+whether, and how strongly, to edit TabPFN's weights, and then edits.  To test it, each of the four families takes
+a turn as the test family.  The other three families choose among 6 candidates by scoring them on each other;
+"no edit" is one of the candidates.  The chosen edit and unedited TabPFN then predict the test family from the same
+three families.  The rule, committed before running: the hypothesis is supported if RMSE goes down on average and
+on at least 3 of the 4 families.
+
+| test family | chosen without it | RMSE unedited | RMSE edited | MAE unedited | MAE edited |
+|---|---|---|---|---|---|
+| F-1 | E3 + n_eff K=10, ICL 12-23 | 4.519 | **4.348** | 2.983 | **2.966** |
+| F-11 | E3 + n_eff K=10, ICL 12-23 | 4.202 | **4.135** | 2.652 | **2.495** |
+| F-10 | E3 + n_eff K=10, ICL 12-23 | 3.680 | **3.385** | 2.877 | **2.623** |
+| F-5 | E3 + n_eff K=10, ICL 12-23 | **4.752** | 4.806 | 3.470 | **3.458** |
+| mean change | | | **-0.120** | | **-0.110** |
+
+**The pre-registered criterion is met:** RMSE is lower on 3 of 4 families and by 0.12 us/ft on average, and MAE is
+lower on all 4.  Every round independently chose the same edit.  It changes 1,152 of TabPFN's ~219M weights and
+uses no gradients and no target values.
+
+Caveats:
+
+* F-5 still loses slightly in RMSE.
+* The gains are modest: 1.6-8% in RMSE.
+* One random seed was used for the outer predictions.  Seed-to-seed noise measured on the design folds was up to
+  0.055 us/ft, so the F-11 RMSE gain is at the noise level.  The F-1 and F-10 gains are well above it.
+* The candidate list was drawn up after exploring on the design folds and after one look at F-5, so the F-5 round
+  and the candidate menu are not fully independent of the data.
+* A new well that nothing has been tuned on would make the case stronger.
