@@ -97,3 +97,83 @@ normal, not low, resistivity (-7.7 vs -4.3).  The between-well pattern rests on 
 supported inside the wells, so the edit was not built.  With the logs available here, the well-to-well shale
 offset is not predictable; an edit (or a training run) tuned on one practice well cannot learn it.
 What would: more wells with DT, edits accepted only if they improve every held-out well, and a fresh blind well.
+
+## Seven wells (data from yohanesnuwara/volve-log2seismic): testing the hypothesis properly
+
+Hypothesis: an LLM can edit a neural network's weights directly, with no gradient steps, and the edited network
+predicts DT better on wells it has never seen.  The protocol follows RikiyaT/lm_understand-logs (Exp. 4 and 8):
+start from a trained network with a flaw, read the weights and activations to find the flaw, write a small
+edit, and score the same held-out data before and after.  Every attempt is logged, failures included, and a
+blind well is scored once.
+
+* Data: `build_7wells.py` makes `data/volve_7wells.csv` from seven Volve wells that have sonic.
+* Design families (wells from one slot are kept together): F-1 (F-1, F-1A, F-1B), F-11 (F-11A, F-11T2), F-10.
+  For each fold, train on two families and test on the third.  The blind well is **15_9-F-5**, untouched until
+  `blind_test_mlp7.py`.
+
+### The caliper cut on Adam MLPs (`mlp_7wells.py`, `blind_test_mlp7.py`)
+
+The flaw: a gradient-trained MLP uses the caliper log, which records hole size, not rock.  In standardised units,
+millimetre differences in hole size become large inputs, so the network fails on a well drilled differently
+(F-10).  The edit, written before testing on these wells:
+
+* B1: one statement, `W1[5, :] = 0`.
+* B1b: B1, plus the caliper's average contribution folded into the first-layer biases,
+  `b1 += W1[5] * mean(z_caliper)`.
+
+Design-family CV, mean of 5 Adam seeds (RMSE, us/ft):
+
+| held-out family | unedited | B1 | B1b |
+|---|---|---|---|
+| F-1  | **5.02** | 5.04 | 5.04 |
+| F-11 | 5.49 | 5.35 | **5.13** |
+| F-10 | 12.38 | 7.47 | **7.39** |
+
+B1b missed the "better on every fold" rule by 0.02 us/ft on F-1, and this is recorded in the blind-test script.
+
+**Blind test, 15_9-F-5, run once.** Nets were trained on all design families; per-seed results are in
+`log/test_mlp7.jsonl`.
+
+| model | seed 0 | 1 | 2 | 3 | 4 | mean RMSE | mean R2 |
+|---|---|---|---|---|---|---|---|
+| Adam MLP, unedited | 7.38 | 6.49 | 8.39 | 7.68 | 10.92 | 8.17 | 0.59 |
+| **+ edit B1b (pre-chosen)** | 6.14 | 5.24 | 6.55 | 6.17 | 8.71 | **6.56** | 0.74 |
+| + edit B1 | 5.94 | 5.27 | 6.31 | 5.89 | 8.52 | 6.38 | 0.75 |
+| Adam retrained without caliper (gradient reference) | 7.99 | 6.58 | 7.53 | 8.72 | 7.22 | 7.61 | 0.65 |
+
+The edit lowered blind-well RMSE on all 5 seeds; the pre-registered candidate went from 8.17 to 6.56 (-20%).  On
+average it also beat retraining the network without the caliper.
+
+### The same edit on TabPFN: the input change works, the weight edit cannot be written
+
+TabPFN on the same folds (`cv_harness.py`, track CV7; context of about 3,000 rows):
+
+| pass | change | F-1 | F-11 | F-10 |
+|---|---|---|---|---|
+| 1 | unedited | 4.49 | 4.31 | 8.46 |
+| 2 | weight edit T1 (from 1B) | 4.72 | 4.06 | 8.53 (fails the rule) |
+| 3 | TVD added as an input | 4.48 | 4.87 | 8.47 |
+| 4 | caliper input removed | **4.39** | **4.22** | **8.20** (better on every fold) |
+| 5 | caliper and PEF removed | 4.57 | 4.18 | 7.89 (worse on F-1) |
+
+TabPFN is less affected by the caliper than the MLP (8.46 vs 12.38 on F-10), and removing that input still helps
+on every fold.  But the edit that works on the MLP has no counterpart in TabPFN's weights:
+
+* There is no weight row per input column.  Every column passes through the same embedder, with shared
+  weights, which is what lets one TabPFN take any table.
+* Each column token holds three other columns, by cyclic shift.  With 7 columns, token c holds columns c+1, c+2
+  and c+4 (checked against `_group_features`).  So the caliper is mixed into 3 of the 7 tokens, together with
+  other logs.
+* Column order is shuffled differently for each of the 8 ensemble members, and a random fingerprint column is
+  added.
+
+To mute the caliper with weights alone, the network would have to recognise it from its values and gate it inside
+three mixed tokens.  That is a learned nonlinear switch, not a weight edit.  Removing the caliper is therefore an
+input change for TabPFN, and it is not reported as a weight edit.
+
+**Verdict on the hypothesis so far:**
+
+* **Supported for a trained MLP.** A one-line weight edit, chosen on design wells before the blind test, lowered
+  RMSE on the blind well F-5 for every training seed.
+* **Not shown for TabPFN.** The only TabPFN weight edit tried across wells (T1) did not generalise.  The fix that
+  does help, removing the caliper, cannot be written in TabPFN's shared weights.
