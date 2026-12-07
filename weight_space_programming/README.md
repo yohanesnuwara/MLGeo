@@ -317,3 +317,44 @@ Caveats:
 * The candidate list was drawn up after exploring on the design folds and after one look at F-5, so the F-5 round
   and the candidate menu are not fully independent of the data.
 * A new well that nothing has been tuned on would make the case stronger.
+
+### Final test on fresh wells 15/9-19 SR, A, BT2 (`final_test_19.py`, `log/final19_*.jsonl`)
+
+The three 15/9-19 wells were never used for exploring, choosing candidates or tuning
+(`build_blind19.py` builds `data/volve_15_9_19.csv` from the Volve well-log archive).  The script was committed
+before it was run.  It runs the nested procedure once on all 4 training families, and the procedure again chose
+**E3 + n_eff K=10, ICL 12-23** (mean selection RMSE 4.168, against 4.288 with no edit).  Unedited and edited TabPFN then
+predicted every row of the three new wells from the same ~3,000 context rows and the same inputs, with seeds 0
+and 1.
+
+| well | rows scored | RMSE unedited | RMSE edited | MAE unedited | MAE edited | bias unedited | bias edited |
+|---|---|---|---|---|---|---|---|
+| **19SR, bad-sonic rows removed (PRIMARY)** | 6,752 | **7.392** | 7.561 | 4.928 | **4.838** | -0.08 | -0.77 |
+| 19SR, all rows | 6,932 | 9.954 | **9.709** | 5.773 | **5.616** | +0.90 | +0.16 |
+| 19A | 3,843 | 5.414 | **5.085** | 3.925 | **3.775** | -0.22 | -0.14 |
+| 19BT2 | 6,817 | 5.787 | **5.654** | 3.864 | **3.797** | -1.25 | -1.25 |
+
+(Means over seeds 0 and 1.  Both seeds have the same sign in every row of this table.  The bad-sonic rule flags no
+rows in 19A or 19BT2.)
+
+**The pre-registered primary criterion fails.**  On 19SR with bad-sonic rows removed, the edit raises RMSE by
+0.17 us/ft, i.e. 2.3%, in both seeds (7.397 -> 7.589 and 7.387 -> 7.532).  On every other measure on the
+fresh wells the edit helps:
+
+* MAE is lower on all three wells, both seeds.
+* RMSE is lower on 19A (-6.1%), 19BT2 (-2.3%) and 19SR without the flag (-2.5%).
+
+On 19SR the edit shifts predictions down by about 0.7 us/ft.  With all rows that shift cancels the unedited
+model's positive bias.  Once the bad-sonic rows are removed, the unedited model is already unbiased and the shift
+becomes an error.  The shift is larger than the whole RMSE change, so the RMSE loss in the primary score probably
+comes from a constant offset that the edit introduces.  This is a hypothesis only.  Correcting it now would mean
+tuning on the test well, so it was not done.
+
+What the fresh wells show:
+
+* The weight edit, chosen by a procedure that never saw these wells, gives a consistent but small MAE gain (1.7-4%)
+  on all three wells.
+* It gives an RMSE gain on 2 of 3 wells, but not on the one well picked in advance as the primary test.
+* The result therefore supports "editing TabPFN's weights without gradients can improve DT prediction" only in
+  part.  It does not support "it reliably lowers RMSE".  The MLP result above, where the caliper cut lowered blind
+  RMSE from 8.17 to 6.56, is the strong one.
