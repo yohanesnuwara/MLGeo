@@ -237,3 +237,46 @@ change.
 
 Without the bad zone, TabPFN's F-10 error halves (8.46 -> 4.47), so that zone was the F-10 problem.  T5 is still
 rejected: it is better on F-1 and worse on F-11 and F-10, and the mean is unchanged.  Passes used: 9 of 12.
+
+### Track E: searching for a TabPFN weight edit on cleaned data, then the F-5 blind test
+
+Edited and unedited TabPFN always got the same rows and inputs (bad-sonic rows removed).  The budget was 30
+passes and 11 were used (`explore_tabpfn.py`, `log/passes.jsonl`, track E).  Seed noise was measured first:
+unedited TabPFN with random_state 1 instead of 0 moves fold RMSE by at most 0.055.
+
+| E pass | edit | F-1 | F-11 | F-10 |
+|---|---|---|---|---|
+| base | unedited (CV7 pass 8) | 4.495 | 4.339 | 4.466 |
+| 1 | E1: drop Fourier components with frequency > 3 | +0.049 | +0.110 | -0.195 |
+| 2 | E3: linear-z path off | -0.175 | +0.161 | -0.007 |
+| 4 | effective sample size: all ICL layers attend as if n/10 rows | +0.233 | -0.613 | -0.683 |
+| 5 | same, n/50 | +1.131 | -0.544 | +0.063 |
+| 6 | same, n/3 | +0.122 | -0.385 | -0.641 |
+| 7 | n/10, ICL layers 12-23 only | +0.020 | -0.221 | -0.640 |
+| 8 | n/10, ICL layers 0-11 only | +0.152 | -0.472 | -0.508 |
+| **9** | **E3 + n/10 in layers 12-23** | **-0.228** | **-0.213** | **-0.650** |
+| 10 | T5 + n/10 in layers 12-23 | -0.086 | -0.406 | +0.197 |
+| 11 | pass 9 at random_state 1 (vs unedited seed 1) | -0.194 | -0.259 | -0.671 |
+
+The effective-sample-size edit came from reading the weights.  Every ICL layer scales its attention by a learned
+function of log(context rows), and it sharpens attention by 1.3-1.5x from 300 to 3,000 rows.  TabPFN learned this
+on independent synthetic rows, while neighbouring well-log samples are nearly duplicates.  The edit shifts one
+bias per layer so the layer reads log(n/K).
+
+**Blind test, 15_9-F-5, run once** (`blind_test_tabpfn7.py`, `log/test_tabpfn7.jsonl`; context = all three
+design families):
+
+| | RMSE seed 0 | RMSE seed 1 | mean RMSE | mean MAE | bias | residual sd |
+|---|---|---|---|---|---|---|
+| unedited TabPFN | 4.754 | 4.763 | **4.759** | 3.479 | +0.89 | 4.67 |
+| edited TabPFN (pass 9) | 4.809 | 4.785 | 4.797 | **3.463** | +1.10 | 4.67 |
+
+**The pre-registered criterion failed.**  The edited model is 0.04 us/ft worse in RMSE (MAE 0.02 better).  On the
+design folds the edit cut the scatter of the residuals by 0.1-0.24 us/ft.  On F-5 the scatter is unchanged, and
+the bias moved 0.2 us/ft the wrong way.  The CV gains were chosen from 10 configurations on three folds and did
+not transfer.
+
+So far, then: TabPFN weight edits can change cross-well accuracy a lot (up to -0.68 us/ft on a fold), but no
+edit found here improved a well that was not used to choose it.  Every well with sonic in these two repositories
+has now been used.  A fair further test needs a new well.  The public Volve release has more wells with sonic
+than the seven used here.
