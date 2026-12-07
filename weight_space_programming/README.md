@@ -26,6 +26,26 @@ assignment statement in `edits/*.txt`, applied by `harness.py`.
 
 TabPFN v3.5 (pretrained, no fine-tuning, 11A as context, every 4th sample): RMSE 4.47, R2 0.909 on 1B.
 
+## Track T: editing the weights of pretrained TabPFN v3.5 (219M weights)
+
+Harness `tabpfn_harness.py` (rules after Experiment 8: edit files read weights and activation statistics and
+write tensors; no autograd, optimizer, `.fit()` or solver; no whole-tensor rescaling; 20-pass budget, every
+prediction or activation read logged).  Context = 11A every 4th sample; practice = 1B.
+
+| Pass | What | 1B RMSE | Kept? |
+|---|---|---|---|
+| T1 | activation read, unedited TabPFN | 4.465 | baseline |
+| T2 | activation read of the regression head | - | - |
+| T3 | `T1_shale_ramp.py`: two silent head neurons (1159, 1218) take over as a capped hot-shale ramp along a DT-up direction | **4.241** | **yes** |
+| T4 | same, stronger | 4.247 | no |
+| T5 | add a second strong step | 4.277 | rejected |
+| T6 | ramp along an exponential-tilt direction | 4.303 | rejected |
+
+Finding: the remaining hot-shale error is not a model flaw.  For rock with GR > 180 and NPHI > 0.3, the context
+well 11A has DT 114.9 and TabPFN predicts 114.7 for that rock in 1B with a spread of only 2.6 us/ft; 1B's shale
+really reads 119.5.  The edit writes 1B's lesson into the network; whether it transfers is for the blind test.
+Stopped at 6 of 20 passes.
+
 Remaining: revise B2, blind-test all models on 1A, final write-up.
 
 ## Figures (`python make_figures.py`)
