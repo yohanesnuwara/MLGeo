@@ -24,9 +24,24 @@ TRACK, BUDGET = "CV7", 12
 CTX_ROWS, TGT_ROWS = 3000, 2500
 
 
-def load(tvd=False, drop=()):
-    """tvd=True appends true vertical depth ((TVD - 3000 m) / 300 m) as an input; drop removes input logs."""
+def bad_sonic(d):
+    """Data-quality flag (added at the user's request after CV7 pass 7, applied to all wells by one rule):
+    a 10 m interval is bad if its median DT is more than 10 us/ft FASTER than the density-neutron Wyllie
+    estimate (the rows' own logs, no model).  Only 15_9-F-10 MD 5200-5260 m triggers it (misfit -11 to -22;
+    there DT 62-64 with RHOB 2.22-2.30, NPHI 0.20).  Positive misfits (shales, slow) are normal and not flagged."""
+    phi = 0.75 * d.NPHI + 0.25 * (2.65 - d.RHOB) / 1.65
+    misfit = d.DT - (phi * 189 + (1 - phi) * 55.5)
+    b = (d.DEPTH // 10) * 10
+    med = misfit.groupby([d.WELL, b]).transform("median")
+    return med < -10
+
+
+def load(tvd=False, drop=(), flag_bad=False):
+    """tvd=True appends true vertical depth ((TVD - 3000 m) / 300 m) as an input; drop removes input logs;
+    flag_bad=True removes the rows flagged by bad_sonic (from context and target alike)."""
     d = pd.read_csv(DATA)
+    if flag_bad:
+        d = d[~bad_sonic(d)].reset_index(drop=True)
     d["LRT"] = np.log10(d["RT"])
     Z = (d[H.FEATURES].to_numpy(float) - H.MU) / H.SD
     Z = Z[:, [i for i, f in enumerate(H.FEATURES) if f not in drop]]
@@ -67,11 +82,11 @@ def predict(ctx, tgt, edit_files, read=None):
     return p, {k: torch.cat(v, 0).numpy() for k, v in store.items()}
 
 
-def run(edit_files, note="", read=None, tvd=False, drop=()):
+def run(edit_files, note="", read=None, tvd=False, drop=(), flag_bad=False):
     n = _count() + 1
     if n > BUDGET:
         raise RuntimeError(f"{TRACK} budget {BUDGET} spent")
-    d = load(tvd, drop)
+    d = load(tvd, drop, flag_bad)
     res, preds, acts = {}, {}, {}
     for hold, ctx, tgt in folds(d):
         p, a = predict(ctx, tgt, edit_files, read)
@@ -80,7 +95,7 @@ def run(edit_files, note="", read=None, tvd=False, drop=()):
                            for w, g in tgt.groupby("WELL")}
         res[hold], preds[hold], acts[hold] = rep, p, a
     H._log("passes.jsonl", {"track": TRACK, "pass": n, "budget": BUDGET, "note": note, "time": time.time(),
-                             "edits": [str(f) for f in edit_files],
+                             "edits": [str(f) for f in edit_files], "flag_bad": flag_bad,
                              "folds": {k: {m_: v[m_] for m_ in ("rmse", "mae", "r2", "bias")} for k, v in res.items()}})
     return res, preds, acts
 

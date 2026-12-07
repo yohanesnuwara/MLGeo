@@ -8,8 +8,9 @@ import numpy as np
 
 import cv_harness as C
 
-note, edits = sys.argv[1], sys.argv[2:]
-res, preds, acts = C.run(edits, note=note, read=["head_norm", "logits"])
+flag = "--flag-bad" in sys.argv
+note, edits = sys.argv[1], [a for a in sys.argv[2:] if a != "--flag-bad"]
+res, preds, acts = C.run(edits, note=note, read=["head_norm", "logits"], flag_bad=flag)
 C.show(res)
 n = C._count()
 np.savez(C.H.LOG / f"cv7_pass{n}_pred.npz", **{k: v for k, v in preds.items()})
