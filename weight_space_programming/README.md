@@ -1,4 +1,4 @@
-# Weight-space programming for Volve P-sonic (DT) prediction  — work in progress
+# Weight-space programming for Volve P-sonic (DT) prediction
 
 An LLM (Claude) writes and edits neural-network weights directly to predict DT, following the protocol of
 [RikiyaT/lm_understand-logs](https://github.com/RikiyaT/lm_understand-logs) ("Sparks of Weight Space Programming").
@@ -46,7 +46,30 @@ well 11A has DT 114.9 and TabPFN predicts 114.7 for that rock in 1B with a sprea
 really reads 119.5.  The edit writes 1B's lesson into the network; whether it transfers is for the blind test.
 Stopped at 6 of 20 passes.
 
-Remaining: revise B2, blind-test all models on 1A, final write-up.
+## Blind test: 15_9-F-1A, scored once (`blind_test.py`, `log/test.jsonl`)
+
+Finals were chosen before the test by the lowest mean RMSE over the two wells seen (B: B1, not B3).
+
+| Model | RMSE | R2 | bias |
+|---|---|---|---|
+| TabPFN, context 11A, unedited | **3.61** | 0.921 | +0.00 |
+| TabPFN, context 11A + 1B, unedited | 3.66 | 0.919 | +0.00 |
+| **T final**: TabPFN, edited (hot-shale neurons) | 3.79 | 0.913 | +0.80 |
+| **B final**: Adam 11A + caliper cut (1 edit statement) | 3.84 | 0.910 | +0.59 |
+| A0: physics only, 5 hand-written numbers, no data | 3.99 | 0.903 | -1.05 |
+| Adam on 11A, unedited | 4.31 | 0.887 | +0.23 |
+| Adam on 11A + 1B | 4.42 | 0.882 | +0.34 |
+| GradientBoosting on 11A + 1B (repo's model) | 4.89 | 0.855 | -0.12 |
+| **A final**: hand-written net (A0-A3) | 5.14 | 0.840 | +1.72 |
+| B3: Adam + B1 + hot-shale takeover (not chosen) | 5.17 | 0.838 | +0.09 |
+
+What generalised and what did not:
+* Edits from general physics or removing a spurious input transferred: the 5-number Wyllie network (A0) beats
+  every gradient-trained network and the repo's GBR; cutting the caliper input improved the Adam net 4.31 -> 3.84.
+* Edits that chased the practice well's residuals did not: hot shale (GR > 180, NPHI > 0.3) reads 114.9 us/ft in
+  11A, 119.5 in 1B and 106.9 in 1A.  The +5 us/ft "hot-shale lesson" from 1B pushed 1A the wrong way: hot-shale
+  residual on 1A +12.7 for the hand-written net (A0 alone: +0.6), +3.7 for edited TabPFN (unedited: -0.8).
+* Unedited TabPFN is the best model; editing its weights made it worse on the blind well (3.61 -> 3.79).
 
 ## Figures (`python make_figures.py`)
 
