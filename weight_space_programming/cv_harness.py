@@ -63,13 +63,13 @@ def folds(d):
         yield hold, ctx, tgt
 
 
-def _count():
+def _count(track=TRACK):
     p = H.LOG / "passes.jsonl"
-    return 0 if not p.exists() else sum(1 for l in p.read_text().splitlines() if json.loads(l)["track"] == TRACK)
+    return 0 if not p.exists() else sum(1 for l in p.read_text().splitlines() if json.loads(l)["track"] == track)
 
 
-def predict(ctx, tgt, edit_files, read=None):
-    m = TabPFNRegressor(device="cpu", random_state=0).fit(np.stack(ctx.Z), ctx.DT.to_numpy())
+def predict(ctx, tgt, edit_files, read=None, seed=0):
+    m = TabPFNRegressor(device="cpu", random_state=seed).fit(np.stack(ctx.Z), ctx.DT.to_numpy())
     T.apply_edit_files(m, edit_files)
     net = T.net_of(m)
     mods = {"head_norm": net.heads.mlp_regression.norm, "logits": net.heads.output_projection}
@@ -82,20 +82,20 @@ def predict(ctx, tgt, edit_files, read=None):
     return p, {k: torch.cat(v, 0).numpy() for k, v in store.items()}
 
 
-def run(edit_files, note="", read=None, tvd=False, drop=(), flag_bad=False):
-    n = _count() + 1
-    if n > BUDGET:
-        raise RuntimeError(f"{TRACK} budget {BUDGET} spent")
+def run(edit_files, note="", read=None, tvd=False, drop=(), flag_bad=False, track=TRACK, budget=BUDGET, seed=0):
+    n = _count(track) + 1
+    if n > budget:
+        raise RuntimeError(f"{track} budget {budget} spent")
     d = load(tvd, drop, flag_bad)
     res, preds, acts = {}, {}, {}
     for hold, ctx, tgt in folds(d):
-        p, a = predict(ctx, tgt, edit_files, read)
+        p, a = predict(ctx, tgt, edit_files, read, seed)
         rep = T.report(tgt.DT.to_numpy(), p, tgt[H.FEATURES].to_numpy(float))
         rep["per_well"] = {w: H.metrics(g.DT.to_numpy(), p[tgt.WELL.to_numpy() == w])
                            for w, g in tgt.groupby("WELL")}
         res[hold], preds[hold], acts[hold] = rep, p, a
-    H._log("passes.jsonl", {"track": TRACK, "pass": n, "budget": BUDGET, "note": note, "time": time.time(),
-                             "edits": [str(f) for f in edit_files], "flag_bad": flag_bad,
+    H._log("passes.jsonl", {"track": track, "pass": n, "budget": budget, "note": note, "time": time.time(),
+                             "edits": [str(f) for f in edit_files], "flag_bad": flag_bad, "seed": seed,
                              "folds": {k: {m_: v[m_] for m_ in ("rmse", "mae", "r2", "bias")} for k, v in res.items()}})
     return res, preds, acts
 
