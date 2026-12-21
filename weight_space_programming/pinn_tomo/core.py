@@ -1,0 +1,228 @@
+"""PINN eikonal tomography (PINNtomo-style) with weight-space edits.
+
+Units: km, s, km/s.  Domain x in [0, 2], z in [0, 1] (z down).
+Two networks, as in PINNtomo (Waheed et al. 2021):
+  tau-net  (x, z, xs) -> T = d * softplus(o),  d = distance to the surface source at (xs, 0)  (factored eikonal)
+  v-net    (x, z)     -> v = 1 + 3 * sigmoid(o)
+Trained with Adam on picked first-arrival times (2 ms noise) plus the eikonal residual v^2 |grad T|^2 - 1 on random
+collocation points.  Edits are applied to a copy of the trained weights by edit files (edits/*.py) that define
+edit(get, set, ctx); they may read weights, the networks' outputs on points they choose, and the training picks,
+but run no optimiser and no gradient step.
+"""
+import json
+import math
+import time
+from pathlib import Path
+
+import numpy as np
+import skfmm
+import torch
+import torch.nn as nn
+
+ROOT = Path(__file__).resolve().parent
+LOG, NETS = ROOT / "log", ROOT / "nets"
+torch.set_num_threads(4)
+
+DX = 0.0025
+NX, NZ = int(2 / DX) + 1, int(1 / DX) + 1
+GX, GZ = np.meshgrid(np.linspace(0, 2, NX), np.linspace(0, 1, NZ))
+SOURCES = np.round(np.arange(0.1, 1.95, 0.2), 3)          # 10 surface sources
+TRAIN_SRC, TEST_SRC = SOURCES[0::2], SOURCES[1::2]       # interleaved: 0.1 0.5 0.9 1.3 1.7 | 0.3 0.7 1.1 1.5 1.9
+WELL_X = 1.0
+REC = np.concatenate([np.stack([np.round(np.arange(0, 2.001, 0.05), 3), np.zeros(41)], 1),        # surface line
+                      np.stack([np.full(19, WELL_X), np.round(np.arange(0.05, 0.951, 0.05), 3)], 1)])  # VSP well
+NOISE_MS = 2.0
+
+
+def _sig(a):
+    return 1 / (1 + np.exp(-a))
+
+
+def velocity(model, X, Z):
+    """Two geologies.  A = design (all exploration), B = blind (defined now, scored once at the end)."""
+    if model == "A":
+        v = 1.6 + 1.0 * Z                                                   # compaction trend
+        v = v + 0.6 * _sig((Z - 0.55 - 0.15 * (X - 1.0)) / 0.02)            # dipping fast layer
+        v = v - 0.5 * np.exp(-((X - 1.3) ** 2 / (2 * 0.12 ** 2) + (Z - 0.35) ** 2 / (2 * 0.08 ** 2)))  # gas pocket
+    elif model == "B":
+        v = 1.7 + 0.8 * Z
+        v = v + 0.5 * _sig((Z - 0.45 + 0.10 * (X - 1.0)) / 0.03)            # layer dipping the other way
+        v = v + 0.4 * np.exp(-((X - 0.6) ** 2 / (2 * 0.15 ** 2) + (Z - 0.25) ** 2 / (2 * 0.06 ** 2)))  # fast lens
+        v = v - 0.3 * np.exp(-((X - 1.5) ** 2 / (2 * 0.10 ** 2) + (Z - 0.6) ** 2 / (2 * 0.10 ** 2)))   # slow pocket
+    else:
+        raise ValueError(model)
+    return v
+
+
+def fmm_times(model, xs):
+    V = velocity(model, GX, GZ)
+    r0 = 4 * DX
+    phi = np.hypot(GX - xs, GZ) - r0
+    vs = velocity(model, np.array(xs), np.array(0.0))
+    return skfmm.travel_time(phi, V, dx=DX, order=2) + r0 / vs
+
+
+def rec_idx():
+    return np.rint(REC[:, 1] / DX).astype(int), np.rint(REC[:, 0] / DX).astype(int)
+
+
+def dataset(model):
+    """Reference traveltimes at the receivers for all 10 sources (cached).  Picks = reference + 2 ms noise."""
+    p = LOG / f"data_{model}.npz"
+    if p.exists():
+        return dict(np.load(p))
+    iz, ix = rec_idx()
+    T = np.stack([fmm_times(model, xs)[iz, ix] for xs in SOURCES])          # (10, 60)
+    noise = np.random.default_rng({"A": 11, "B": 22}[model]).normal(0, NOISE_MS / 1000, T.shape)
+    d = {"T": T, "picks": T + noise, "src": SOURCES, "rec": REC}
+    np.savez(p, **d)
+    return d
+
+
+def picks_table(d, sources):
+    rows = [(r[0], r[1], xs, d["picks"][i, j], d["T"][i, j]) for i, xs in enumerate(d["src"]) if xs in sources
+            for j, r in enumerate(d["rec"]) if not (abs(r[0] - xs) < 1e-9 and r[1] == 0)]
+    return np.array(rows, dtype=np.float32)                               # x, z, xs, pick, true
+
+
+# ----------------------------------------------------------------------------------------------- networks
+class MLP(nn.Module):
+    def __init__(self, n_in, width, depth):
+        super().__init__()
+        dims = [n_in] + [width] * depth
+        self.hidden = nn.ModuleList(nn.Linear(a, b) for a, b in zip(dims[:-1], dims[1:]))
+        self.out = nn.Linear(width, 1)
+
+    def forward(self, u, return_acts=False):
+        acts = []
+        for L in self.hidden:
+            u = torch.tanh(L(u))
+            acts.append(u)
+        o = self.out(u)
+        return (o, acts) if return_acts else o
+
+
+def norm_xz(x, z):
+    return torch.stack([x - 1.0, 2 * z - 1.0], -1)                         # both to [-1, 1]
+
+
+class Tomo(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.tau = MLP(3, 64, 4)
+        self.vel = MLP(2, 32, 3)
+
+    def v(self, x, z):
+        return 1.0 + 3.0 * torch.sigmoid(self.vel(norm_xz(x, z))[..., 0])
+
+    def T(self, x, z, xs):
+        d = torch.sqrt((x - xs) ** 2 + z ** 2 + 1e-12)
+        u = torch.cat([norm_xz(x, z), (xs - 1.0)[..., None]], -1)
+        return d * nn.functional.softplus(self.tau(u)[..., 0])
+
+    def residual(self, x, z, xs):
+        x = x.clone().requires_grad_(True)
+        z = z.clone().requires_grad_(True)
+        T = self.T(x, z, xs)
+        gx, gz = torch.autograd.grad(T.sum(), (x, z), create_graph=True)
+        return self.v(x, z) ** 2 * (gx ** 2 + gz ** 2) - 1.0
+
+
+def colloc(n, gen):
+    x = torch.rand(n, generator=gen) * 2
+    z = torch.rand(n, generator=gen)
+    xs = 0.1 + torch.rand(n, generator=gen) * 1.8
+    return x, z, xs
+
+
+def train(model="A", seed=0, steps=6000, n_col=2000, lam=1.0, lr=1e-3, log_every=1000):
+    torch.manual_seed(seed)
+    gen = torch.Generator().manual_seed(1000 + seed)
+    net = Tomo()
+    tab = torch.tensor(picks_table(dataset(model), TRAIN_SRC))
+    x, z, xs, tp = tab[:, 0], tab[:, 1], tab[:, 2], tab[:, 3]
+    opt = torch.optim.Adam(net.parameters(), lr=lr)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps, eta_min=lr / 20)
+    t0 = time.time()
+    for k in range(steps):
+        cx, cz, cs = colloc(n_col, gen)
+        r = net.residual(cx, cz, cs)
+        data = ((net.T(x, z, xs) - tp) / 0.01) ** 2                       # misfit in units of 10 ms
+        loss = data.mean() + lam * (r ** 2).mean()
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+        sched.step()
+        if log_every and (k % log_every == 0 or k == steps - 1):
+            print(f"  step {k:5d}  data {data.mean().item():.4f}  res {(r ** 2).mean().item():.5f}  {time.time() - t0:.0f}s",
+                  flush=True)
+    return net
+
+
+# ---------------------------------------------------------------------------------------------- evaluation
+COVER = (GX >= 0.2) & (GX <= 1.8) & (GZ <= 0.6)                          # region crossed by rays (fixed a priori)
+
+
+def evaluate(net, model, sources=TEST_SRC):
+    """Held-out traveltime RMSE (ms) against noise-free reference, velocity RMSE (km/s), eikonal residual."""
+    d = dataset(model)
+    tab = torch.tensor(picks_table(d, sources))
+    with torch.no_grad():
+        tp = net.T(tab[:, 0], tab[:, 1], tab[:, 2]).numpy()
+        sub = (slice(None, None, 8), slice(None, None, 8))
+        gx, gz = torch.tensor(GX[sub].ravel(), dtype=torch.float32), torch.tensor(GZ[sub].ravel(), dtype=torch.float32)
+        vp = net.v(gx, gz).numpy().reshape(GX[sub].shape)
+    vt = velocity(model, GX[sub], GZ[sub])
+    cov = COVER[sub]
+    gen = torch.Generator().manual_seed(777)
+    cx, cz, cs = colloc(20000, gen)
+    r = net.residual(cx, cz, cs).detach().numpy()
+    err = tp - tab[:, 4].numpy()
+    return {"tt_rmse_ms": float(1000 * np.sqrt((err ** 2).mean())), "tt_mae_ms": float(1000 * np.abs(err).mean()),
+            "v_rmse_cover": float(np.sqrt(((vp - vt)[cov] ** 2).mean())), "v_rmse_all": float(np.sqrt(((vp - vt) ** 2).mean())),
+            "res_rms": float(np.sqrt((r ** 2).mean()))}
+
+
+# ------------------------------------------------------------------------------------------------- edits
+def save(net, name):
+    NETS.mkdir(exist_ok=True)
+    torch.save(net.state_dict(), NETS / f"{name}.pt")
+
+
+def load(name):
+    net = Tomo()
+    net.load_state_dict(torch.load(NETS / f"{name}.pt"))
+    return net
+
+
+def apply_edits(net, edit_files, ctx=None):
+    """Run each edit file's edit(get, set, ctx) on a copy of the weights.  get/set work on numpy arrays."""
+    import copy
+    e = copy.deepcopy(net)
+    sd = e.state_dict()
+    changed = set()
+
+    def get(k):
+        return sd[k].detach().numpy().copy()
+
+    def set_(k, a):
+        a = torch.as_tensor(np.asarray(a), dtype=sd[k].dtype).reshape(sd[k].shape)
+        if not torch.equal(a, sd[k]):
+            changed.add(k)
+        sd[k] = a
+
+    ctx = dict(ctx or {})
+    ctx.setdefault("net", e)
+    for f in edit_files:
+        ns = {"np": np, "torch": torch, "math": math, "__file__": str(f)}
+        exec(compile(Path(f).read_text(), str(f), "exec"), ns)
+        with torch.no_grad():
+            ns["edit"](get, set_, ctx)
+        e.load_state_dict(sd)
+    return e, sorted(changed)
+
+
+def log(name, rec):
+    LOG.mkdir(exist_ok=True)
+    with open(LOG / name, "a") as fh:
+        fh.write(json.dumps(rec) + "\n")
