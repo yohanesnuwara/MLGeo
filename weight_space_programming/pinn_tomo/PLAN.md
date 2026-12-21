@@ -1,6 +1,6 @@
 # PINN eikonal tomography: can LLM-written weight edits improve a trained PINN?
 
-Written and committed before any edit was written or scored.  The baseline networks for geology A were already training when it was written; none had been looked at.
+Written and committed before any edit was written or scored.  The geology-A baselines were already training when it was written, and only seed 0's summary metrics had been printed.
 
 ## Setup (`core.py`)
 
@@ -37,6 +37,22 @@ Written and committed before any edit was written or scored.  The baseline netwo
 - An edit is a rule.  It has to work on any trained network (every seed, and geology B) without hand-tuned
   numbers for that network.
 
+## Amendment 1 (before any edit was scored)
+
+- **What the diagnosis found** (`diagnose.py`, plus the per-source scan in the README):
+  - The held-out error comes from two places: source positions beyond the last training source (x > 1.7 km),
+    and the gap between training sources 1.3 and 1.7, where the velocity net is wrong.
+  - The traveltime net fits the training sources to about 1.2 ms.
+  - The change between xs = 1.7 and 1.9 is spread over many first-layer units: the top 5 of 64 carry about 20%.
+    There is no localized faulty unit for an in-tensor edit to remove.
+  - "Copy the slowness of the nearest source" was checked on the exact traveltimes, with no network.  It gives
+    5-14 ms errors, so it was dropped unscored.
+- **Second edit class added: S, structural.**  An S edit is a fixed, physics-derived operation wrapped around the
+  trained network.  The edit file defines `wrap(net, ctx)`.  It has no new trained parameters and does no fitting,
+  and the same rules apply: nothing from held-out sources, nothing from the true velocity.  This is the analogue of
+  Physics2Weight's "architecture editing".
+- **Edit classes.**  Pure in-tensor edits are class W.  Every pass reports its class.
+
 ## Evaluation
 
 - **Metrics.**
@@ -57,3 +73,18 @@ Written and committed before any edit was written or scored.  The baseline netwo
     - (a) 500 more Adam steps, the "just train a bit more" baseline;
     - (b) a random edit to the same weights with the same size, as a placebo.
 - **Reporting.** Every pass and every failure is reported.
+
+## Amendment 2 (after 2 of 25 design passes, before geology B was touched)
+
+- **Passes.**  Pass 1 (S1a, plain reciprocity average): -0.40 ms, better on 3/3 seeds.  Pass 2 (S1b,
+  trust-weighted reciprocity): -0.49 ms, better on 3/3 seeds.
+- **Final edit: S1b**, by the selection rule.
+- **Checked unscored on exact traveltimes and dropped.**  Interpolating between the two neighbouring training
+  sources is no better than the network (7-10 ms at source 1.5).
+- **Controls, made concrete for a class S edit:**
+  - (b) Placebo: the same wrapper with a physically wrong (shifted) reverse pair.
+  - (c) Added: retrain from scratch with a reciprocity loss.  This tests whether gradient training with the same
+    physics does better than the training-free edit.
+- **Note on (a).**  The 500 extra Adam steps start from the final, decayed learning rate (5e-5), continuing the
+  schedule.
+- The final test is `final_test.py`.  It is committed before it is run, and it refuses to run twice.

@@ -135,10 +135,13 @@ def colloc(n, gen):
     return x, z, xs
 
 
-def train(model="A", seed=0, steps=6000, n_col=2000, lam=1.0, lr=1e-3, log_every=1000):
+def train(model="A", seed=0, steps=6000, n_col=2000, lam=1.0, lr=1e-3, log_every=1000, net=None, recip_lam=0.0,
+          gen_offset=1000):
+    """Defaults reproduce the baseline recipe.  net: continue from these weights.  recip_lam > 0 adds a
+    reciprocity loss on random surface pairs (used only as a control in the final test)."""
     torch.manual_seed(seed)
-    gen = torch.Generator().manual_seed(1000 + seed)
-    net = Tomo()
+    gen = torch.Generator().manual_seed(gen_offset + seed)
+    net = Tomo() if net is None else net
     tab = torch.tensor(picks_table(dataset(model), TRAIN_SRC))
     x, z, xs, tp = tab[:, 0], tab[:, 1], tab[:, 2], tab[:, 3]
     opt = torch.optim.Adam(net.parameters(), lr=lr)
@@ -149,6 +152,11 @@ def train(model="A", seed=0, steps=6000, n_col=2000, lam=1.0, lr=1e-3, log_every
         r = net.residual(cx, cz, cs)
         data = ((net.T(x, z, xs) - tp) / 0.01) ** 2                       # misfit in units of 10 ms
         loss = data.mean() + lam * (r ** 2).mean()
+        if recip_lam:
+            a = 0.1 + torch.rand(n_col // 4, generator=gen) * 1.8
+            b = 0.1 + torch.rand(n_col // 4, generator=gen) * 1.8
+            zz = torch.zeros_like(a)
+            loss = loss + recip_lam * (((net.T(a, zz, b) - net.T(b, zz, a)) / 0.01) ** 2).mean()
         opt.zero_grad()
         loss.backward()
         opt.step()
@@ -216,9 +224,13 @@ def apply_edits(net, edit_files, ctx=None):
     for f in edit_files:
         ns = {"np": np, "torch": torch, "math": math, "__file__": str(f)}
         exec(compile(Path(f).read_text(), str(f), "exec"), ns)
-        with torch.no_grad():
-            ns["edit"](get, set_, ctx)
-        e.load_state_dict(sd)
+        if "edit" in ns:
+            with torch.no_grad():
+                ns["edit"](get, set_, ctx)
+            e.load_state_dict(sd)
+        if "wrap" in ns:                                   # class S: structural, physics-derived, no new trained weights
+            e = ns["wrap"](e, ctx)
+            changed.add(f"wrap:{Path(f).stem}")
     return e, sorted(changed)
 
 
