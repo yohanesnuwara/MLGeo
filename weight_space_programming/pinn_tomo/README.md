@@ -108,3 +108,68 @@ python make_figure.py
 
 `final_test.py` refuses to run again once `log/final_B.jsonl` exists.  Networks (`nets/*.pt`) are not committed;
 the training scripts rebuild them.  The code needs `scikit-fmm` in addition to the main requirements.
+
+## Velocity-network weight edits: no eligible edit found ([`PLAN_velocity.md`](PLAN_velocity.md))
+
+**Question.**  Can an in-tensor edit to the trained velocity network (class W: changing the weights themselves,
+no wrapper) improve the velocity image?  This is the main product of tomography, which the reciprocity edit left
+unchanged.  A new blind geology C was written into the code before the study started.
+
+**Diagnosis on geology A** (from the networks themselves, `vtools.py`):
+
+- **Where the error is.**  75-90% of the squared velocity error lies in the half of the model crossed by fewer than
+  3 training rays.  That region is outside a V-shaped zone (diving waves plus the VSP well).  Coverage was computed
+  by fast marching through the network's own velocity, so an edit can use it.
+- **What goes wrong there.**  Below and outside the V, two seeds stop increasing velocity with depth.  They are too
+  slow by up to 0.4 km/s at 0.8-1 km.
+- **No unit is "outside only".**  Every unit's variation lies mostly outside coverage, with ratios of 2-6, so no
+  unit can be cut cleanly.
+- **Redundancy.**  Many unit pairs have activation correlation above 0.98.
+
+**Design passes** (`log/vpasses.jsonl`), mean change over seeds 0-2:
+
+| pass | edit (all class W) | whole-model v RMSE | seeds better | covered-region v RMSE | traveltimes through v |
+|---|---|---|---|---|---|
+| 1 | V1: cut units that vary mostly outside coverage | +0.008 | 1/3 | +0.008 | worse |
+| 2 | V2: write a depth-trend channel into the 5 least-used units | -0.022 | 2/3 | +0.006 | worse |
+| 3 | V3: V2, choosing the units whose removal changes the output least | -0.038 | 2/3 (seed 0: no change) | +0.002 | worse on seed 2 |
+| 4 | V4: channel gated to the uncovered arms of the V | -0.029 | 2/3 (seed 0: no change) | +0.009 | worse |
+| 5 | V5: V4, with units freed by merging near-duplicate units | **-0.040** | 2/3 (seed 0: no change) | +0.003 | worse |
+
+![Velocity edits](figures/fig_velocity_edits.png)
+
+**Result: no candidate met the pre-registered rule** (lower whole-model RMSE on all 3 seeds and no increase in
+covered-region RMSE).  The blind test was therefore not run.
+
+**What did work.**  The LLM-written weight construction does what it was designed to do:
+
+- tilted tanh steps trace the arms of the coverage V;
+- a second-layer soft AND restricts them to one side;
+- a linear-range unit sums them.
+
+This writes a "continue the depth trend" correction into existing weights with no training.  On seeds 1 and 2 it
+cut whole-model velocity error by 38% and 19% (V5).
+
+**Why it still failed.**
+
+1. **The deficit can't be read reliably from the network.**  A slope-based measure says seed 0 needs no correction,
+   so the edit does nothing there.  A level-based measure says none of the seeds needs one.  Yet the truth shows
+   seed 2 is 0.37 km/s too slow at depth.  Choosing whichever measure matches the truth would be tuning on the
+   answer.
+2. **Making room costs accuracy.**  A 32-unit network has no free units.  Repurposing units, even near-duplicates,
+   moved the covered image by about 0.03 km/s and raised covered RMSE on seed 2.
+3. **Better velocity, worse traveltimes.**  The velocity got closer to the truth, but traveltimes predicted through
+   it got worse in most runs.  The added deep velocity changes rays that the training data had balanced against
+   errors elsewhere.
+
+**Conclusion.**
+
+- **This study:** in-tensor editing does not reliably improve this PINN.  The flaw is spread over the network and
+  sits where the data are silent, so the edit has to bring in a prior.  The network cannot say how much prior it
+  needs.
+- **Contrast with the MLP:** the caliper flaw was a single, identifiable input, and one weight edit fixed it on a
+  blind well.
+- **Contrast with the reciprocity edit:** its physics is exact, and it passed its blind test.
+
+**Caveat.**  All three synthetic geologies have velocity increasing with depth.  So a "continue the trend" prior
+favours this setup, and on real data it would be weaker still.

@@ -54,6 +54,9 @@ a blind one.
 * **The blind result.**  Held-out traveltime RMSE fell from 2.05 to 1.90 ms (-7.5%), better on all 3 seeds.  It
   beat 500 more Adam steps (2.05) and retraining with a reciprocity loss (2.08).
 * **The limit.**  The edit improves traveltime prediction, not the velocity image.
+* **Velocity-network weight edits** (in-tensor, no wrapper): five design passes found no edit that met the
+  pre-registered rule.  The best one cut velocity error by 19-38% on 2 of 3 seeds but did nothing on the third and
+  made traveltimes worse.  The blind geology was therefore not used.
 
 ![PINN tomography](weight_space_programming/pinn_tomo/figures/fig_pinn_tomo.png)
 

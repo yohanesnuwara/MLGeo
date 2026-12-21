@@ -58,3 +58,9 @@ An edit is `edits/V*.py`, defining `edit(get, set, ctx)` in class W.
   - (a) 500 more Adam steps;
   - (b) a placebo: the same edit applied to randomly chosen units, the same number of units, seeded.
 - Every pass and every failure is reported.
+
+## Outcome (after 5 of 25 design passes)
+
+**No eligible velocity edit was found.  As this protocol requires, the final test on geology C was not run, and C
+is still unused.**  The design phase was stopped at 5 passes, because each further tweak would have been chosen by
+looking at geology A's true velocity.  See `README.md`, section "Velocity-network weight edits".

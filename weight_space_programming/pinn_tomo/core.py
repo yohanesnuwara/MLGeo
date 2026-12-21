@@ -225,7 +225,7 @@ def apply_edits(net, edit_files, ctx=None):
             changed.add(k)
         sd[k] = a
 
-    ctx = dict(ctx or {})
+    ctx = ctx if ctx is not None else {}
     ctx.setdefault("net", e)
     for f in edit_files:
         ns = {"np": np, "torch": torch, "math": math, "__file__": str(f)}
@@ -243,4 +243,4 @@ def apply_edits(net, edit_files, ctx=None):
 def log(name, rec):
     LOG.mkdir(exist_ok=True)
     with open(LOG / name, "a") as fh:
-        fh.write(json.dumps(rec) + "\n")
+        fh.write(json.dumps(rec, default=lambda o: o.item() if hasattr(o, "item") else o.tolist()) + "\n")
