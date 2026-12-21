@@ -43,7 +43,7 @@ for k, (M, title) in enumerate([(vt, "Blind geology B: true velocity (km/s)"), (
 ax = fig.add_subplot(gs[0, 2])
 d = C.dataset("B")
 xs = 1.9
-surf = C.REC[:, 1] == 0
+surf = (C.REC[:, 1] == 0) & (np.abs(C.REC[:, 0] - xs) > 1e-9)   # the receiver on the source is not scored
 rx = torch.tensor(C.REC[surf, 0], dtype=torch.float32)
 i = list(np.round(d["src"], 3)).index(xs)
 truth = d["T"][i][surf]
@@ -60,18 +60,22 @@ ax.legend(fontsize=8, frameon=False)
 
 # bars: mean held-out RMSE on design (passes) and blind (final) for each arm
 ax = fig.add_subplot(gs[1, :2])
-arms = [("unedited", "unedited PINN"), ("edited", "edited: reciprocity (S1b)"), ("placebo", "placebo wrapper (wrong pair)"),
+arms = [("unedited", "unedited PINN"), ("edited", "edited: reciprocity (S1b)"),
         ("more_adam_500", "500 more Adam steps"), ("retrain_recip_loss", "retrained with reciprocity loss")]
 vals = [[r[k]["tt_rmse_ms"] for r in rows] for k, _ in arms]
 y = np.arange(len(arms))[::-1]
 means = [np.mean(v) for v in vals]
-cols = [GRAY, BLUE, GRAY, GRAY, GRAY]
+cols = [GRAY, BLUE, GRAY, GRAY]
 ax.barh(y, means, color=cols, height=0.6, zorder=2)
 for yy, v, m in zip(y, vals, means):
     ax.plot(v, [yy] * 3, "o", color=INK, ms=3.5, zorder=3)
     ax.text(max(max(v), m) + 0.05, yy, f"{m:.2f} ms", va="center", fontsize=8.5)
 ax.set_yticks(y)
 ax.set_yticklabels([a[1] for a in arms])
+ax.set_xlim(0, 3.2)
+pl = np.mean([r["placebo"]["tt_rmse_ms"] for r in rows])
+ax.set_ylim(-0.6, 3.95)
+ax.text(3.15, 3.65, f"placebo wrapper (wrong pair): {pl:.0f} ms, off scale", ha="right", fontsize=8, color=MUTED)
 ax.set_xlabel("held-out traveltime RMSE on blind geology B (ms); bar = mean of 3 seeds, dots = seeds")
 ax.set_title("Blind test: geology B, new networks, edit frozen on geology A", loc="left", fontsize=10, weight="bold")
 ax.grid(axis="x", color=GRID, lw=0.6, zorder=0)

@@ -42,6 +42,21 @@ equation and no gradients.  On practice well 15/9-F-1B it matched or beat TabPFN
 The full lab notebook, with every pass, rejected edit and caveat, is in
 [weight_space_programming/NOTEBOOK.md](weight_space_programming/NOTEBOOK.md).
 
+**Follow-up: PINN eikonal tomography** ([folder](weight_space_programming/pinn_tomo))
+
+The same protocol was applied to a PINNtomo-style physics-informed network for seismic traveltime tomography.
+The networks were trained on synthetic 2D geologies, and the edits were designed on one geology and tested once on
+a blind one.
+
+* **What the diagnosis found.**  The flaw is spread over the network, so no in-tensor weight edit was found.
+* **The edit.**  A training-free structural edit enforces source-receiver reciprocity, which the trained PINN was
+  never told.
+* **The blind result.**  Held-out traveltime RMSE fell from 2.05 to 1.90 ms (-7.5%), better on all 3 seeds.  It
+  beat 500 more Adam steps (2.05) and retraining with a reciprocity loss (2.08).
+* **The limit.**  The edit improves traveltime prediction, not the velocity image.
+
+![PINN tomography](weight_space_programming/pinn_tomo/figures/fig_pinn_tomo.png)
+
 ## P-sonic (DT) log prediction in well 15/9-F-11B and 15/9-F-1C ([Notebook](https://github.com/yohanesnuwara/volve-machine-learning/blob/main/notebook/volve_p_sonic_prediction_final.ipynb))
 
 > I was glad to be invited by NEUSTRA community in collaboration w/ SPE Alexandria University in Egypt in October 29, 2020, where I shared this work and presented a demo. You can see the notebook [here](https://github.com/yohanesnuwara/volve-machine-learning/blob/main/notebook/demo_volve_soniclog_prediction.ipynb) as a shortened version from the original notebook above.
