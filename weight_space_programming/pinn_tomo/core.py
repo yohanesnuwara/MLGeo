@@ -49,6 +49,12 @@ def velocity(model, X, Z):
         v = v + 0.5 * _sig((Z - 0.45 + 0.10 * (X - 1.0)) / 0.03)            # layer dipping the other way
         v = v + 0.4 * np.exp(-((X - 0.6) ** 2 / (2 * 0.15 ** 2) + (Z - 0.25) ** 2 / (2 * 0.06 ** 2)))  # fast lens
         v = v - 0.3 * np.exp(-((X - 1.5) ** 2 / (2 * 0.10 ** 2) + (Z - 0.6) ** 2 / (2 * 0.10 ** 2)))   # slow pocket
+    elif model == "C":   # blind geology for the velocity-edit study (PLAN_velocity.md); added before that study began
+        v = 1.55 + 1.1 * Z
+        top = 0.52 - 0.14 * np.exp(-((X - 0.9) ** 2) / (2 * 0.35 ** 2))      # anticline: fast layer domes up
+        v = v + 0.55 * _sig((Z - top) / 0.025)
+        v = v - 0.35 * np.exp(-((X - 1.55) ** 2 / (2 * 0.18 ** 2) + (Z - 0.22) ** 2 / (2 * 0.05 ** 2)))  # slow channel
+        v = v + 0.3 * np.exp(-((X - 0.35) ** 2 / (2 * 0.10 ** 2) + (Z - 0.75) ** 2 / (2 * 0.12 ** 2)))   # deep fast block
     else:
         raise ValueError(model)
     return v
@@ -73,7 +79,7 @@ def dataset(model):
         return dict(np.load(p))
     iz, ix = rec_idx()
     T = np.stack([fmm_times(model, xs)[iz, ix] for xs in SOURCES])          # (10, 60)
-    noise = np.random.default_rng({"A": 11, "B": 22}[model]).normal(0, NOISE_MS / 1000, T.shape)
+    noise = np.random.default_rng({"A": 11, "B": 22, "C": 33}[model]).normal(0, NOISE_MS / 1000, T.shape)
     d = {"T": T, "picks": T + noise, "src": SOURCES, "rec": REC}
     np.savez(p, **d)
     return d
