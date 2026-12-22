@@ -17,7 +17,7 @@ import wtools as W
 
 OUT = C.LOG / "final_horizon.jsonl"
 assert not OUT.exists(), "horizon blind test already run"
-EDIT = None   # set when the design phase freezes an edit
+EDIT = [C.ROOT / "edits_horizon" / "H3_tied_and_local.py"]   # frozen after design pass 3
 assert EDIT is not None, "no edit frozen"
 PREV = [C.ROOT / "edits_welllog" / "L3_prior_checked_by_picks.py"]
 OTHER = {"D": "M6", "M6": "M7", "M7": "D"}

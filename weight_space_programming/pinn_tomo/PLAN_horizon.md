@@ -95,3 +95,24 @@ smoothed boundary has a large |dv/dz| over about 0.1 km.  Tracked sideways, all 
 twice the compaction gradient, so it marks a real boundary and not the background trend.  At most 4 tops, still at
 least 0.08 km apart.  Tracking, error and everything else are unchanged.  This was checked only on the design
 geologies (A, C, M4, M5), never on D, M6 or M7.
+
+## Design phase record (`log/hpasses.jsonl`, `log/diagnose_horizon.txt`)
+
+Mean `v_away` change on the 12 design networks (A, C, M4, M5 x 3 seeds):
+
+| Pass | Edit | Mean change | Better | Worst | `tt_fmm` | Verdict |
+|---|---|---|---|---|---|---|
+| 1 | H1: calibrated log along horizons, where no rays | -0.0765 | 10/12 | +0.0262 (M4 s2) | -0.9% | not eligible |
+| 2 | H2: H1 tied per column to the network where rays reach | -0.0782 | 10/12 | +0.0432 (M4 s2) | -2.2% | not eligible |
+| 3 | H3: H2 with influence fading over 0.5 km from the well | -0.0323 | 12/12 | -0.0011 | -1.4% | **ELIGIBLE, frozen** |
+
+**What the diagnostics showed:**
+- **M4 is not mainly a calibration problem.**  H1 with the true s = 1.03 is still worse on M4 s2.
+- **Location of the loss.**  The carried log matches the truth right of the well (RMSE 0.03-0.08 km/s), but deep to
+  the left it is 0.16-0.26 km/s too slow (RMSE 0.36-0.50 km/s).  That is a faster block under plausible horizons,
+  which neither horizons nor rays reveal.
+- **Choice for H3.**  The distance fade is the honest prior: a log represents only its surroundings.  Its length
+  (0.5 km) is fixed, not fitted per network.
+
+**Freeze.**  The design phase stopped at 3 of 10 passes.  H3 is frozen as `edits_horizon/H3_tied_and_local.py` and
+is set in `final_horizon.py`.
