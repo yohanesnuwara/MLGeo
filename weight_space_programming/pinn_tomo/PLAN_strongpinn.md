@@ -88,3 +88,31 @@ Mean `tt_train_fmm` over A, C, M4, M5 (seed 0; truth-free):
 **Frozen: R5.**  R4 and R5 differ by 0.098 ms, within the 0.1 ms tie margin, and cost the same.  The pre-registered
 tie rule ("cheaper wins") does not separate them, so the lower mean was taken.  Disclosed.  The search stopped at 5
 of 6 recipes.
+
+## Outcome (run once, `log/final_strongpinn.jsonl`)
+
+`v_away` (km/s) / `tt_fmm` (ms), mean of 3 seeds.  The conventional methods are deterministic.
+
+| Geology | P0 baseline | P1 + H3 | S0 stronger | S1 stronger + H3 | C1 | C2 | C3 | C4 |
+|---|---|---|---|---|---|---|---|---|
+| F | 0.201 / 5.55 | 0.166 / 5.50 | 0.139 / 1.39 | 0.111 / 1.37 | 0.100 / 2.76 | 0.234 / 2.22 | **0.098 / 1.24** | 0.265 / 2.86 |
+| G | 0.113 / 2.30 | 0.101 / 2.34 | 0.105 / 1.86 | **0.082** / 1.92 | 0.102 / 3.70 | 0.214 / 1.60 | 0.096 / **1.14** | 0.198 / 1.31 |
+| M10 | 0.538 / 9.80 | 0.479 / 9.23 | 0.495 / 8.32 | 0.442 / 7.92 | 0.312 / 9.16 | 0.426 / 5.08 | **0.281 / 4.03** | 0.404 / 4.86 |
+| **All 9** | 0.284 / 5.88 | 0.249 / 5.69 | 0.246 / 3.86 | **0.212 / 3.74** | 0.172 / 5.21 | 0.291 / 2.97 | **0.158 / 2.14** | 0.289 / 3.01 |
+
+- **PRIMARY: PASS.**  On the stronger PINN, the frozen edit lowers `v_away` 0.2462 -> 0.2117 km/s (-14%), better on
+  9/9 runs.  `tt_fmm` also improves, 3.858 -> 3.736 ms.  So the edit's benefit survives a better base model.
+- **CO-PRIMARY: FAIL.**  The best conventional method, C3 (tomography with the structural prior), gets 0.158 km/s /
+  2.14 ms against S1's 0.212 / 3.74.  C3 is better on both metrics in 5 of 9 runs.
+- **The stronger recipe works.**  S0 against P0: traveltimes 5.88 -> 3.86 ms (-34%) and `v_away` 0.284 -> 0.246.
+  On F it closes the traveltime gap almost entirely: 1.39 ms, against C3's 1.24.
+- **Recipe and edit together:** from the baseline PINN to the stronger PINN plus edit, `v_away` 0.284 -> 0.212
+  (-25%) and traveltimes 5.88 -> 3.74 ms (-36%).
+- **Where the edited PINN wins.**  On G, S1 has the best velocity of every method: 0.082 against C3's 0.096 (-15%).
+  Its traveltimes are worse there (1.92 against 1.14 ms).  On F it is close to C3 on both (0.111 / 1.37 against
+  0.098 / 1.24).
+- **Where it loses.**  Deep Marmousi (M10) is still far behind: 0.442 / 7.92 against 0.281 / 4.03.  It decides the
+  overall mean.
+- **Conclusion.**  A better-trained PINN plus the edit is competitive with conventional tomography on the simpler
+  geologies.  It is the best on velocity for one of them, and still clearly behind in complex deep Marmousi.  The
+  edit adds a reliable 14% on top of whatever base PINN it gets.

@@ -162,6 +162,28 @@ python final_marmousi.py
 python make_marmousi_figure.py
 ```
 
+## A stronger base PINN: the edit still helps, conventional still wins overall ([`PLAN_strongpinn.md`](PLAN_strongpinn.md))
+
+**Diagnosis.**  The eikonal term was weighted too weakly, so the traveltime network could fit the picks with an
+inconsistent velocity.
+
+**Recipe search.**  Five logged passes, chosen only by how well fast marching through the PINN's velocity fits the
+TRAINING picks: no truth, no held-out shots.  The frozen recipe is eikonal weight 100, 20000 steps and 6000
+collocation points.  It cut that misfit 6.1 -> 3.35 ms on the design data.
+
+![Stronger PINN](figures/fig_strongpinn.png)
+
+**Blind result** (new geologies F and G, plus the fresh deep Marmousi window M10):
+- **PRIMARY: PASS.**  The frozen H3 edit still improves the stronger PINN: 0.246 -> 0.212 km/s (-14%), better on
+  **9/9** runs, with traveltimes slightly better.
+- **The stronger recipe itself:** traveltimes 5.88 -> 3.86 ms.  With the edit, velocity error falls 25% from the
+  baseline PINN.
+- **CO-PRIMARY: FAIL.**  Tomography with the structural prior is still better overall: 0.158 km/s / 2.1 ms against
+  0.212 / 3.7.
+  - On geology G the edited PINN has the best velocity of any method.
+  - On F it is close.
+  - On deep Marmousi it is far behind.
+
 ## PINN + edit against conventional methods: FAILED to outperform ([`PLAN_conventional.md`](PLAN_conventional.md))
 
 **Question.**  With the same picks, log and horizons, does the PINN with the frozen horizon edit beat conventional

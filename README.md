@@ -68,6 +68,10 @@ a blind one.
   tomography regularised toward the log-and-horizon model was as good or better on velocity (blind 0.320 against
   0.330 km/s for the edited PINN), and far better on traveltimes (2.6 against 8.6 ms).  The edited PINN won clearly
   only on one synthetic geology.  The bottleneck is the base PINN's fit to the data, not the edit.
+* **A stronger base PINN (pre-registered).**  A recipe chosen without truth (eikonal weight 100, longer
+  training) cut traveltime error 34%.  The frozen edit still improved it on 9/9 blind runs (PASS: 0.246 -> 0.212
+  km/s).  Conventional tomography with the same well and horizons still won overall (0.158 km/s / 2.1 ms against
+  0.212 / 3.7).  The edited PINN won on velocity for one geology and was far behind in deep Marmousi.
 * **The limit.**  The edit improves traveltime prediction, not the velocity image.
 * **Velocity-network weight edits** (in-tensor, no wrapper): five design passes found no edit that met the
   pre-registered rule.  The best one cut velocity error by 19-38% on 2 of 3 seeds but did nothing on the third and
@@ -82,6 +86,8 @@ a blind one.
 ![Horizon test](weight_space_programming/pinn_tomo/figures/fig_horizon.png)
 
 ![Conventional comparison](weight_space_programming/pinn_tomo/figures/fig_conventional.png)
+
+![Stronger PINN](weight_space_programming/pinn_tomo/figures/fig_strongpinn.png)
 
 ## P-sonic (DT) log prediction in well 15/9-F-11B and 15/9-F-1C ([Notebook](https://github.com/yohanesnuwara/volve-machine-learning/blob/main/notebook/volve_p_sonic_prediction_final.ipynb))
 
