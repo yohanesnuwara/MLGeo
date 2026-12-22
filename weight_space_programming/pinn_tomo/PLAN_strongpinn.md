@@ -69,3 +69,22 @@ is inconsistent with it.
   - results per geology.
 
 Every run is reported.
+
+## Recipe search record (`log/rpasses.jsonl`)
+
+**Bug fix before any logged pass.**  Worker processes reset themselves to 4 threads on import: 16 threads on
+4 CPUs.  The first attempt was stopped, and no pass had been logged.
+
+Mean `tt_train_fmm` over A, C, M4, M5 (seed 0; truth-free):
+
+| Pass | Recipe | `tt_train_fmm` |
+|---|---|---|
+| R1 | baseline: lam 1, 10000 steps, 2000 collocation points | 6.142 ms |
+| R2 | lam 10 | 4.439 ms |
+| R3 | lam 100 | 4.293 ms (the PINN's own data fit degrades, 2.7-3.3 ms) |
+| R4 | lam 30, 20000 steps, 6000 collocation points | 3.449 ms |
+| R5 | lam 100, 20000 steps, 6000 collocation points | **3.350 ms** |
+
+**Frozen: R5.**  R4 and R5 differ by 0.098 ms, within the 0.1 ms tie margin, and cost the same.  The pre-registered
+tie rule ("cheaper wins") does not separate them, so the lower mean was taken.  Disclosed.  The search stopped at 5
+of 6 recipes.
