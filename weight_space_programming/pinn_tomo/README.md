@@ -162,6 +162,30 @@ python final_marmousi.py
 python make_marmousi_figure.py
 ```
 
+## PINN + edit against conventional methods: FAILED to outperform ([`PLAN_conventional.md`](PLAN_conventional.md))
+
+**Question.**  With the same picks, log and horizons, does the PINN with the frozen horizon edit beat conventional
+methods that use no neural network?
+
+**Conventional methods:**
+- **Log along horizons.**
+- **Grid traveltime tomography:** fast marching, traced rays, smoothing, the regularisation weight chosen by the
+  discrepancy principle.
+- **Grid tomography regularised toward the log-and-horizon model.**
+- **Kriging** of the well residual onto the tomography.
+
+Their settings were tuned in 3 logged design passes, then frozen.
+
+![Conventional comparison](figures/fig_conventional.png)
+
+**Blind result** (new geology E plus deep Marmousi windows M8 and M9): **FAIL.**
+- **Best conventional method:** tomography with the structural prior, 0.320 km/s / 2.6 ms.
+- **Edited PINN:** 0.330 km/s / 8.6 ms.
+- **The PINN won clearly on geology E:** 0.109 against 0.229 km/s, and better traveltimes.
+- **It lost in deep Marmousi:** on M8 by a large margin; on M9 it was level on velocity with far worse traveltimes.
+- **The deciding factor is not the edit.**  Grid tomography fits held-out traveltimes at the noise level (about
+  2 ms), while this PINN misses by 2-17 ms.  A competitive comparison needs a stronger base PINN.
+
 ## Horizon-guided well-log edits: blind test PASSED, but not better than conventional ([`PLAN_horizon.md`](PLAN_horizon.md))
 
 **Question.**  The well-log edit failed because a log carried sideways ignores structure.  Does it work if the log

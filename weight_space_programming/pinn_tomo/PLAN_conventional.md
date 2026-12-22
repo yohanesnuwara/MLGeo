@@ -100,3 +100,41 @@ computed on the 0.01 km grid: coarse-grid times were up to 10 ms wrong next to t
 - **With the structural prior (C3)** it is the best method on both metrics.
 - **Frozen:** LAM_UNIT 1, LAM_D 0.03, ITERS 8, lam in {3, 1, 0.3, 0.1} by the discrepancy principle, and
   A_KRIG 0.5.  The design phase stopped at 3 of 5 passes.
+
+
+## Outcome (run once, `log/final_conventional.jsonl`): PRIMARY FAIL
+
+`v_away` (km/s) / `tt_fmm` (ms), mean of 3 PINN seeds.  The conventional methods are deterministic.
+
+| Geology | P0 PINN | P1 PINN + H3 | C1 log along horizons | C2 grid tomography | C3 tomography + prior | C4 kriging |
+|---|---|---|---|---|---|---|
+| E | 0.137 / 2.59 | 0.109 / 2.49 | 0.233 / 5.68 | 0.291 / 0.84 | 0.229 / 2.95 | 0.287 / 1.20 |
+| M8 | 0.502 / 9.12 | 0.440 / 9.10 | 0.299 / 4.59 | 0.721 / 2.88 | 0.286 / 2.93 | 0.699 / 3.21 |
+| M9 | 0.494 / 14.37 | 0.441 / 14.25 | 0.456 / 4.02 | 0.838 / 2.40 | 0.444 / 1.96 | 0.837 / 4.56 |
+| D (seen) | 0.183 / 3.51 | 0.147 / 3.52 | 0.109 / 5.58 | 0.166 / 1.69 | 0.099 / 2.96 | 0.149 / 1.85 |
+| M6 (seen) | 0.510 / 7.81 | 0.445 / 7.80 | 0.315 / 4.54 | 0.966 / 2.36 | 0.302 / 1.67 | 0.967 / 4.40 |
+| M7 (seen) | 0.720 / 11.62 | 0.631 / 11.63 | 0.336 / 4.08 | 0.638 / 3.49 | 0.336 / 2.95 | 0.624 / 7.08 |
+| **Blind mean** | 0.377 / 8.69 | 0.330 / 8.62 | 0.329 / 4.76 | 0.617 / 2.04 | 0.320 / 2.61 | 0.608 / 2.99 |
+| **Seen mean** | 0.471 / 7.64 | 0.408 / 7.65 | 0.253 / 4.74 | 0.590 / 2.51 | 0.246 / 2.53 | 0.580 / 4.44 |
+
+- **PRIMARY: FAIL.**  The best conventional method on velocity is C3, tomography with the structural prior.
+  - **Blind:** C3 0.320 km/s / 2.61 ms; P1 0.330 km/s / 8.62 ms.
+  - **Seen** D, M6, M7: C3 0.246 / 2.53; P1 0.408 / 7.65.
+- **Where the PINN won.**  On the new synthetic geology E, P1 beat every conventional method on velocity: 0.109
+  against 0.229 for C3, which is more than twice as good.  It was also better than C3 on traveltimes (2.49 against
+  2.95 ms).  On E, carrying the log along the horizons hurt (C1 0.233 / 5.68).
+- **Where it lost.**  In the deep Marmousi windows the PINN is the weak part.
+  - **M8:** C3 is better on both metrics on all 3 seeds.
+  - **M9:** P1 is about level with C3 on velocity (0.441 against 0.444) but has about 7 times the traveltime error.
+- **Traveltimes.**  Grid tomography (C2) fits held-out traveltimes at about the noise level everywhere (0.8-3.5 ms).
+  The PINN's error is 2-17 ms.  This PINN setup is a markedly weaker traveltime fitter than a standard grid
+  inversion, and that gap, not the edit, decides the comparison.
+- **Dominance.**  C3 was better than P1 on both metrics in 4 of 9 blind runs and in 9 of 9 seen runs.
+- **P0 against C2** (PINN tomography against plain grid tomography): the PINN has a better velocity away from the
+  well (blind 0.378 against 0.617 km/s), but fits traveltimes about 4 times worse.  Plain tomography's smooth model
+  fits the picks without resolving the deep velocity.
+- **Conclusion.**  The edit improves the PINN, and on one geology (E) the edited PINN is the best method.  Overall,
+  conventional tomography regularised toward the same log-and-horizon model is as good or better on velocity, and
+  far better on traveltimes.  The bottleneck is the base PINN's fit to the data.  A fairer next test of weight-space
+  programming would start from a PINN that is a competitive tomographer (more collocation points, longer training,
+  better weighting), or would edit the grid-tomography model's own parametrisation.

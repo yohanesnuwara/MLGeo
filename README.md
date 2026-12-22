@@ -64,6 +64,10 @@ a blind one.
   horizons improved velocity away from the well on 9/9 blind runs (0.471 -> 0.408 km/s, -13%) with traveltimes
   unchanged.  But the conventional log-along-horizons model, with no PINN, was more accurate still: the edit improves
   PINNs, and has not yet been shown to beat conventional methods.
+* **Against conventional methods (pre-registered, FAILED).**  With the same picks, log and horizons, grid
+  tomography regularised toward the log-and-horizon model was as good or better on velocity (blind 0.320 against
+  0.330 km/s for the edited PINN), and far better on traveltimes (2.6 against 8.6 ms).  The edited PINN won clearly
+  only on one synthetic geology.  The bottleneck is the base PINN's fit to the data, not the edit.
 * **The limit.**  The edit improves traveltime prediction, not the velocity image.
 * **Velocity-network weight edits** (in-tensor, no wrapper): five design passes found no edit that met the
   pre-registered rule.  The best one cut velocity error by 19-38% on 2 of 3 seeds but did nothing on the third and
@@ -76,6 +80,8 @@ a blind one.
 ![Well-log test](weight_space_programming/pinn_tomo/figures/fig_welllog.png)
 
 ![Horizon test](weight_space_programming/pinn_tomo/figures/fig_horizon.png)
+
+![Conventional comparison](weight_space_programming/pinn_tomo/figures/fig_conventional.png)
 
 ## P-sonic (DT) log prediction in well 15/9-F-11B and 15/9-F-1C ([Notebook](https://github.com/yohanesnuwara/volve-machine-learning/blob/main/notebook/volve_p_sonic_prediction_final.ipynb))
 
