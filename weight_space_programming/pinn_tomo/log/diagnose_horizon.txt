@@ -5,3 +5,14 @@ M4 diagnostic: H1-style model with calibration s fixed vs estimated
   s2 s=1.0: v_away 0.251  (unedited 0.248)
   s2 s=1.03: v_away 0.261  (unedited 0.248)
   s2 s=1.05: v_away 0.272  (unedited 0.248)
+
+M4 diagnostic 2: H1 change in velocity RMSE (km/s) by region (away from well only); + = worse
+  s0: left 0.1-0.4: -0.010  left 0.4-0.7: +0.026  left 0.7-1.0: +0.065  right 0.1-0.4: -0.096  right 0.4-0.7: -0.068  right 0.7-1.0: +0.002
+  s1: left 0.1-0.4: -0.007  left 0.4-0.7: -0.047  left 0.7-1.0: -0.023  right 0.1-0.4: -0.083  right 0.4-0.7: -0.051  right 0.7-1.0: -0.024
+  s2: left 0.1-0.4: -0.018  left 0.4-0.7: +0.070  left 0.7-1.0: +0.164  right 0.1-0.4: -0.143  right 0.4-0.7: -0.082  right 0.7-1.0: -0.050
+  carried log (s=1.03) vs truth, left 0.1-0.4: bias +0.015, rmse 0.108
+  carried log (s=1.03) vs truth, left 0.4-0.7: bias -0.160, rmse 0.356
+  carried log (s=1.03) vs truth, left 0.7-1.0: bias -0.260, rmse 0.496
+  carried log (s=1.03) vs truth, right 0.1-0.4: bias +0.032, rmse 0.076
+  carried log (s=1.03) vs truth, right 0.4-0.7: bias -0.016, rmse 0.079
+  carried log (s=1.03) vs truth, right 0.7-1.0: bias +0.011, rmse 0.033
