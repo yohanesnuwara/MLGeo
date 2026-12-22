@@ -1,6 +1,6 @@
 """Interpreted horizons for the horizon study (PLAN_horizon.md).
-horizons(model): formation tops at the well (4 largest |dv/dz| of the true well column, 0.15-0.95 km, >= 0.08 km
-apart), auto-tracked sideways on the true velocity image (0.01 km grid; largest same-sign |dv/dz| within +-0.03 km of
+horizons(model): formation tops at the well (up to 4 largest local maxima of |dv/dz| >= 2 km/s/km in the true well
+column, 0.15-0.95 km, >= 0.08 km apart; PLAN_horizon.md Amendment 1), auto-tracked sideways on the true velocity image (0.01 km grid; largest same-sign |dv/dz| within +-0.03 km of
 the previous column), plus smooth interpretation error (std 0.010 km, correlation 0.3 km).  Returns (K, nx) depths
 on vtools' x grid.  Horizons hold positions only, never velocities."""
 import numpy as np
@@ -17,7 +17,9 @@ def horizons(model, k=4):
     G = np.gradient(V, T.DXC, axis=0)
     iw = int(round(C.WELL_X / T.DXC))
     g = G[:, iw].copy()
-    ok = (z >= 0.15) & (z <= 0.95)
+    a = np.abs(g)
+    peak = np.r_[False, (a[1:-1] >= a[:-2]) & (a[1:-1] >= a[2:]), False]   # Amendment 1: real boundaries only
+    ok = (z >= 0.15) & (z <= 0.95) & peak & (a >= 2.0)
     tops = []
     for i in np.argsort(-np.abs(np.where(ok, g, 0))):
         if not ok[i] or any(abs(z[i] - z[j]) < 0.08 for j in tops):
@@ -45,3 +47,55 @@ def horizons(model, k=4):
     Lc = np.linalg.cholesky(K)
     H = H + 0.010 * (rng.standard_normal((len(tops), x.size)) @ Lc.T)
     return np.clip(H, 0.10, 0.99)
+
+
+def well_depth_map(H, zg, ix_well):
+    """For each grid column, map depth z to the matching depth at the well, following the horizons: proportional
+    between horizons, constant shift above the first and below the last.  H: (K, nx).  Returns (nz, nx)."""
+    K, nx = H.shape
+    Zw = np.zeros((zg.size, nx))
+    hw = H[:, ix_well]
+    order = np.argsort(hw)
+    H, hw = H[order], hw[order]
+    for j in range(nx):
+        hj = np.maximum.accumulate(H[:, j]) + 1e-6 * np.arange(K)            # keep knots increasing
+        if K == 0:
+            Zw[:, j] = zg
+            continue
+        mid = np.interp(zg, hj, hw)
+        Zw[:, j] = np.where(zg < hj[0], zg - hj[0] + hw[0], np.where(zg > hj[-1], zg - hj[-1] + hw[-1], mid))
+    return Zw
+
+
+def log_along_horizons(ctx, s):
+    """Calibrated, smoothed log carried along the horizons.  Returns (V, inside): V on vtools' grid, and a mask
+    where the mapped well depth lies inside the log's depth range (elsewhere V is undefined)."""
+    lz, lv = ctx["log_z"], 304.8 / ctx["log_dt"]
+    lv = np.convolve(np.pad(lv / s, 4, mode="edge"), np.ones(9) / 9, mode="valid")
+    zg = ctx["CZ"][:, 0]
+    ix = int(round(C.WELL_X / ctx["DXC"]))
+    Zw = well_depth_map(ctx["horizons"], zg, ix)
+    inside = (Zw >= lz[0]) & (Zw <= lz[-1]) & (ctx["CZ"] >= lz[0])
+    return np.interp(Zw, lz, lv), inside
+
+
+class GridBlend(__import__("torch").nn.Module):
+    """v = w * v_net + (1 - w) * V_prior, with w and V_prior given on vtools' grid (bilinear); T unchanged."""
+
+    def __init__(self, base, w, vprior, cx, cz):
+        super().__init__()
+        from scipy.interpolate import RegularGridInterpolator as RGI
+        self.base = base
+        self.wf = RGI((cz, cx), w, bounds_error=False, fill_value=None)
+        self.pf = RGI((cz, cx), vprior, bounds_error=False, fill_value=None)
+
+    def v(self, x, z):
+        import torch
+        vn = self.base.v(x, z)
+        p = np.stack([z.detach().numpy().ravel(), x.detach().numpy().ravel()], -1)
+        w = torch.from_numpy(np.clip(self.wf(p), 0, 1).reshape(z.shape).astype(np.float32))
+        vp = torch.from_numpy(self.pf(p).reshape(z.shape).astype(np.float32))
+        return w * vn + (1 - w) * vp
+
+    def T(self, x, z, xs):
+        return self.base.T(x, z, xs)

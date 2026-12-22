@@ -84,3 +84,14 @@ D, M6 and M7 x seeds 0-2 (9 runs).  Arms:
 - **Secondary:** per geology; runs improved; the edit against arms 3-6.
 
 Every run is reported.
+
+## Amendment 1 (before any edit or diagnosis): tops must be real boundaries
+
+**Problem.**  A first check of `htools.horizons` on design geology A (one dipping interface) returned 4 tops at the
+well: 0.38, 0.47, 0.56 and 0.64 km.  Only 0.56 is the interface.  The other three are its flanks, because the
+smoothed boundary has a large |dv/dz| over about 0.1 km.  Tracked sideways, all four climb onto the same interface.
+
+**Fix.**  A top must now be a local maximum of |dv/dz| in the well column, at least 2.0 km/s per km.  That is about
+twice the compaction gradient, so it marks a real boundary and not the background trend.  At most 4 tops, still at
+least 0.08 km apart.  Tracking, error and everything else are unchanged.  This was checked only on the design
+geologies (A, C, M4, M5), never on D, M6 or M7.
