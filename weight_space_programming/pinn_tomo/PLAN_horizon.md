@@ -116,3 +116,32 @@ Mean `v_away` change on the 12 design networks (A, C, M4, M5 x 3 seeds):
 
 **Freeze.**  The design phase stopped at 3 of 10 passes.  H3 is frozen as `edits_horizon/H3_tied_and_local.py` and
 is set in `final_horizon.py`.
+
+## Outcome (run once, `log/final_horizon.jsonl`): PRIMARY PASS
+
+`v_away` (km/s) / `tt_fmm` (ms), mean of 3 seeds:
+
+| Geology | Unedited | Edited (H3) | Previous edit | Conventional | Retrain + prior | Placebo |
+|---|---|---|---|---|---|---|
+| D | 0.183 / 3.51 | **0.147 / 3.52** | 0.172 / 3.54 | 0.100 / 6.51 | 0.102 / 10.56 | 0.177 / 3.71 |
+| M6 | 0.510 / 7.81 | **0.445 / 7.80** | 0.443 / 7.41 | 0.321 / 5.80 | 0.429 / 3.83 | 0.492 / 7.88 |
+| M7 | 0.720 / 11.62 | **0.631 / 11.63** | 0.730 / 11.58 | 0.413 / 10.16 | 0.414 / 12.78 | 0.691 / 11.59 |
+| **All 9** | **0.471 / 7.65** | **0.408 / 7.65** | 0.448 / 7.51 | 0.278 / 7.49 | 0.315 / 9.06 | 0.453 / 7.72 |
+
+- **PRIMARY: PASS.**  Mean `v_away` 0.4710 -> 0.4078 km/s (-13%), with `tt_fmm` 7.645 -> 7.649 ms (+0.05%).
+- **Every run improved:** 9/9, none worse.  By geology: D -19.5%, M6 -12.8%, M7 -12.3%.
+- **The horizons carry the gain.**  The edit beat the wrong-horizon placebo on 9/9 runs and the no-horizon previous
+  edit on 8/9.
+- **Against the conventional workflow it does NOT win.**  Log along the same horizons, no PINN below 0.1 km: much
+  better velocity everywhere (0.278 mean).
+  - On D it doubles the traveltime error (+86%).
+  - On M6 and M7 it is better on *both* metrics: it beats the edit on both in 6/9 runs.
+  - In the deep Marmousi windows the PINN's own velocity is poor (0.5-0.8 km/s error).  A log-plus-horizons model is
+    simply the better model there, and the edit, which only partly replaces the network, cannot catch up.
+- **Retraining with the same information** also gets better velocity (0.315).  Its traveltimes are mixed: much worse
+  on D, much better on M6.
+- **Conclusion.**  The edit reliably improves a trained PINN's velocity without retraining or loss of traveltime fit,
+  and the improvement comes from the interpreted horizons.  But it is not better than using the log and horizons
+  conventionally, except on traveltimes in the shallow synthetic case (D).  A comparison against conventional methods
+  remains open: kriging and cokriging, and grid tomography with a prior.
+- **Calibration** was off on M7: s = 0.985-0.9925 against the true 1.03.

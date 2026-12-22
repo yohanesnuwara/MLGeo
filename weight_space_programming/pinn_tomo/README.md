@@ -162,6 +162,36 @@ python final_marmousi.py
 python make_marmousi_figure.py
 ```
 
+## Horizon-guided well-log edits: blind test PASSED, but not better than conventional ([`PLAN_horizon.md`](PLAN_horizon.md))
+
+**Question.**  The well-log edit failed because a log carried sideways ignores structure.  Does it work if the log
+is carried along interpreted horizons?
+
+**Horizons.**  Formation tops at the well are auto-tracked sideways and given realistic interpretation error.  They
+give positions only, never velocities.
+
+**Design** (A, C, M4, M5 x 3 seeds; 3 of 10 passes used).  The frozen edit H3:
+1. Keeps the network where its rays reach.
+2. Elsewhere, uses the calibrated log carried along the horizons.
+3. Ties that log to the network column by column, where the network is well constrained.
+4. Lets the log's influence fade over 0.5 km from the well.  This came from a diagnosed fault block in M4 that the
+   log does not represent.
+
+![Horizon blind test](figures/fig_horizon.png)
+
+**Blind result** (new geology D plus deep Marmousi windows M6 and M7, 3 seeds each): **PRIMARY PASS.**
+- **Velocity.**  Error away from the well 0.471 -> 0.408 km/s (-13%), better on **9/9** runs.
+- **Traveltimes.**  Unchanged (7.645 -> 7.649 ms).
+- **The gain comes from the horizons.**  The edit beat the wrong-horizon placebo on 9/9 runs and the no-horizon edit
+  on 8/9.
+
+**Honest limit.**  The conventional workflow (the same log along the same horizons, no PINN) gets a much better
+velocity model (0.278 km/s).
+- On the synthetic geology D it breaks the traveltimes (+86%).
+- On deep Marmousi it is better on both metrics: the PINN there is too poor for a partial edit to catch up.
+- So the edit improves PINNs reliably, but has not yet been shown to beat conventional use of the same well and
+  horizon data.
+
 ## Well-log velocity edits: blind test failed ([`PLAN_welllog.md`](PLAN_welllog.md))
 
 **Question.**  Can a sonic log from one well (synthetic, with a 3% sonic bias and noise, delivered as DT) be used to

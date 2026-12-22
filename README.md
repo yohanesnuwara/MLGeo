@@ -60,6 +60,10 @@ a blind one.
   well improved velocity away from the well on synthetic geology C (-12%), but not on folded Marmousi windows (mean
   0.297 -> 0.300 km/s, better on 4/9 runs).  Retraining with the log did no better there.  One well needs
   structural information (horizons) to be carried away from the well.
+* **Horizon-guided well-log edit (pre-registered, blind test PASSED).**  Carrying the log along interpreted
+  horizons improved velocity away from the well on 9/9 blind runs (0.471 -> 0.408 km/s, -13%) with traveltimes
+  unchanged.  But the conventional log-along-horizons model, with no PINN, was more accurate still: the edit improves
+  PINNs, and has not yet been shown to beat conventional methods.
 * **The limit.**  The edit improves traveltime prediction, not the velocity image.
 * **Velocity-network weight edits** (in-tensor, no wrapper): five design passes found no edit that met the
   pre-registered rule.  The best one cut velocity error by 19-38% on 2 of 3 seeds but did nothing on the third and
@@ -70,6 +74,8 @@ a blind one.
 ![Marmousi](weight_space_programming/pinn_tomo/figures/fig_marmousi.png)
 
 ![Well-log test](weight_space_programming/pinn_tomo/figures/fig_welllog.png)
+
+![Horizon test](weight_space_programming/pinn_tomo/figures/fig_horizon.png)
 
 ## P-sonic (DT) log prediction in well 15/9-F-11B and 15/9-F-1C ([Notebook](https://github.com/yohanesnuwara/volve-machine-learning/blob/main/notebook/volve_p_sonic_prediction_final.ipynb))
 
