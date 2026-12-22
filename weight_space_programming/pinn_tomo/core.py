@@ -40,7 +40,8 @@ def _sig(a):
 
 MARM = {"M1": (1.0, 0.5), "M2": (4.0, 0.5), "M3": (6.0, 0.5),            # PLAN_marmousi.md
         "M4": (8.0, 0.5), "M5": (10.0, 0.5),                               # PLAN_welllog.md (blind)
-        "M6": (3.0, 1.5), "M7": (7.0, 1.5)}                                # PLAN_horizon.md (blind, deeper)          # Marmousi windows: (x0, z0) km, 2 x 1 km
+        "M6": (3.0, 1.5), "M7": (7.0, 1.5),                                # PLAN_horizon.md (blind, deeper)
+        "M8": (0.0, 1.5), "M9": (9.5, 1.5)}                                # PLAN_conventional.md (blind, deeper)          # Marmousi windows: (x0, z0) km, 2 x 1 km
 MARM_FILE = ROOT / "data_marmousi" / "marmvel.npz"
 _marm = {}
 
@@ -87,13 +88,19 @@ def velocity(model, X, Z):
         v = v + 0.45 * _sig((Z - (0.40 + 0.12 * (X - 1.0)) - drop) / 0.02)     # interface dipping right
         v = v + 0.50 * _sig((Z - (0.72 - 0.10 * (X - 1.0)) - drop) / 0.02)     # interface dipping left
         v = v - 0.30 * np.exp(-((X - 0.45) ** 2 / (2 * 0.15 ** 2) + (Z - 0.25) ** 2 / (2 * 0.05 ** 2)))  # slow lens
+    elif model == "E":   # blind geology for the conventional comparison (PLAN_conventional.md)
+        v = 1.65 + 0.95 * Z
+        v = v + 0.40 * _sig((Z - (0.35 + 0.05 * np.sin(2 * np.pi * X / 1.2))) / 0.02)   # undulating interface
+        up = 0.06 * _sig((0.6 - X) / 0.01)                                                # reverse fault, left side up
+        v = v + 0.45 * _sig((Z - (0.70 + 0.10 * (X - 1.0)) + up) / 0.02)                 # dipping, faulted interface
+        v = v + 0.35 * np.exp(-((X - 1.5) ** 2 / (2 * 0.12 ** 2) + (Z - 0.52) ** 2 / (2 * 0.05 ** 2)))  # fast lens
     else:
         raise ValueError(model)
     return v
 
 
 LOG_SEED = {"A": 51, "B": 52, "C": 53, "D": 54, "M1": 61, "M2": 62, "M3": 63, "M4": 64, "M5": 65, "M6": 66,
-            "M7": 67}
+            "M7": 67, "E": 55, "M8": 68, "M9": 69}
 
 
 def welllog(model):
@@ -126,7 +133,7 @@ def dataset(model):
     iz, ix = rec_idx()
     T = np.stack([fmm_times(model, xs)[iz, ix] for xs in SOURCES])          # (10, 60)
     noise = np.random.default_rng({"A": 11, "B": 22, "C": 33, "D": 34, "M1": 41, "M2": 42, "M3": 43, "M4": 44, "M5": 45, "M6": 46,
-                                  "M7": 47}[model]).normal(0, NOISE_MS / 1000, T.shape)
+                                  "M7": 47, "E": 35, "M8": 48, "M9": 49}[model]).normal(0, NOISE_MS / 1000, T.shape)
     d = {"T": T, "picks": T + noise, "src": SOURCES, "rec": REC}
     np.savez(p, **d)
     return d
