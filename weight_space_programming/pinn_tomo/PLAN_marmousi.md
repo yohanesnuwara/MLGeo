@@ -1,0 +1,57 @@
+# Marmousi test of the frozen reciprocity edit: protocol
+
+Written and committed before the Marmousi model was downloaded or looked at.
+
+## Question
+
+Does the frozen reciprocity edit (`edits/S1b_reciprocity_trust.py`, chosen on geology A and passed on blind
+geology B) still lower held-out traveltime error on a much harder, standard benchmark model?
+
+## Model and windows
+
+- **Model:** the original Marmousi P-wave velocity model (IFP, 1988), as distributed by the Madagascar project
+  (`marmvel`: 9.2 km x 3 km, 4 m grid).
+- **Windows.**  Three 2 km x 1 km windows, fixed now by coordinates.  Shots and receivers sit on each window's top
+  edge, as if the data had been redatumed to that depth.
+  - **M1:** x 1.0-3.0 km, z 0.5-1.5 km.
+  - **M2:** x 4.0-6.0 km, z 0.5-1.5 km (the faulted centre).
+  - **M3:** x 6.0-8.0 km, z 0.5-1.5 km.
+- **Grid.**  Velocity is interpolated bilinearly onto the experiment grid.  Reference traveltimes come from the same
+  2nd-order fast marching at 2.5 m.
+- **Survey and split.**  The acquisition, noise (2 ms) and source split are identical to geologies A and B.  The
+  edit's constants depend on this geometry, so the edit runs unchanged.
+
+## Networks
+
+- **Recipe.**  Same as before: Adam, 10,000 steps, seeds 0, 1 and 2 per window.
+- **One recipe change, fixed now.**  If a window's maximum velocity is above 3.9 km/s, the v-net output range
+  becomes 1-6 km/s (v = 1 + 5 sigmoid) instead of 1-4.  The edit does not depend on this.
+
+## Arms (all on the same trained networks unless stated)
+
+1. **Unedited PINN.**
+2. **Edited:** the frozen S1b edit, unchanged.
+3. **Control, more training:** 500 more Adam steps.
+4. **Control, gradient alternative:** retrain from scratch with a reciprocity loss (recip_lam = 1).
+5. **Placebo, new:** source smoothing (`edits/placebo_source_smoothing.py`).  It uses the same blend and weights as
+   S1b, but in place of the reciprocal evaluation it averages the network's own prediction at sources 0.05 km to
+   either side.  This replaces the earlier wrong-pair placebo, which was too destructive to be informative.  If
+   S1b's gain came from smoothing rather than from reciprocity, the placebo would gain too.
+
+## Criteria
+
+- **PRIMARY:** mean held-out traveltime RMSE over all 9 runs (3 windows x 3 seeds) is lower for the edited
+  networks than for the unedited ones.
+- **Secondary:** the number of runs improved; the per-window means; MAE; each control against the edit.
+- **Run once.**  `final_marmousi.py` refuses to run again once its log exists.  Every run is reported.
+
+## Notes added before the download
+
+- **Placebo sanity check, on design geology A seed 0 only.**  Held-out RMSE: unedited 3.565 ms, S1b 2.919 ms,
+  source-smoothing placebo 5.312 ms.  The placebo hurts, but by an order of magnitude less than the old wrong-pair
+  placebo (about 154 ms).  It is kept unchanged.
+- **Code changes made for this test:**
+  - `core.py` gains the Marmousi windows and a `vspan` buffer (default 3, so the old networks load and score as before;
+    checked: A_s0 still scores 3.565 ms).
+  - `build_marmousi.py` converts the RSF file to npz.
+  - `final_marmousi.py` runs the test once.

@@ -38,8 +38,32 @@ def _sig(a):
     return 1 / (1 + np.exp(-a))
 
 
+MARM = {"M1": (1.0, 0.5), "M2": (4.0, 0.5), "M3": (6.0, 0.5)}          # Marmousi windows: (x0, z0) km, 2 x 1 km
+MARM_FILE = ROOT / "data_marmousi" / "marmvel.npz"
+_marm = {}
+
+
+def _marmousi(model, X, Z):
+    from scipy.interpolate import RegularGridInterpolator
+    if "f" not in _marm:
+        d = np.load(MARM_FILE)
+        _marm["f"] = RegularGridInterpolator((d["z"], d["x"]), d["v"], method="linear")
+    x0, z0 = MARM[model]
+    X, Z = np.asarray(X, float), np.asarray(Z, float)
+    return _marm["f"](np.stack([Z.ravel() + z0, X.ravel() + x0], -1)).reshape(X.shape)
+
+
+def vspan_for(model):
+    """PLAN_marmousi.md: v-net range 1-6 km/s if a Marmousi window's max velocity exceeds 3.9 km/s, else 1-4."""
+    if model in MARM and _marmousi(model, GX[::8, ::8], GZ[::8, ::8]).max() > 3.9:
+        return 5.0
+    return 3.0
+
+
 def velocity(model, X, Z):
-    """Two geologies.  A = design (all exploration), B = blind (defined now, scored once at the end)."""
+    """Geologies A (design), B (blind, reciprocity study), C (blind, velocity study), M1-M3 (Marmousi windows)."""
+    if model in MARM:
+        return _marmousi(model, X, Z)
     if model == "A":
         v = 1.6 + 1.0 * Z                                                   # compaction trend
         v = v + 0.6 * _sig((Z - 0.55 - 0.15 * (X - 1.0)) / 0.02)            # dipping fast layer
@@ -79,7 +103,7 @@ def dataset(model):
         return dict(np.load(p))
     iz, ix = rec_idx()
     T = np.stack([fmm_times(model, xs)[iz, ix] for xs in SOURCES])          # (10, 60)
-    noise = np.random.default_rng({"A": 11, "B": 22, "C": 33}[model]).normal(0, NOISE_MS / 1000, T.shape)
+    noise = np.random.default_rng({"A": 11, "B": 22, "C": 33, "M1": 41, "M2": 42, "M3": 43}[model]).normal(0, NOISE_MS / 1000, T.shape)
     d = {"T": T, "picks": T + noise, "src": SOURCES, "rec": REC}
     np.savez(p, **d)
     return d
@@ -113,13 +137,14 @@ def norm_xz(x, z):
 
 
 class Tomo(nn.Module):
-    def __init__(self):
+    def __init__(self, vspan=3.0):
         super().__init__()
         self.tau = MLP(3, 64, 4)
         self.vel = MLP(2, 32, 3)
+        self.register_buffer("vspan", torch.tensor(float(vspan)))      # v in [1, 1 + vspan] km/s
 
     def v(self, x, z):
-        return 1.0 + 3.0 * torch.sigmoid(self.vel(norm_xz(x, z))[..., 0])
+        return 1.0 + self.vspan * torch.sigmoid(self.vel(norm_xz(x, z))[..., 0])
 
     def T(self, x, z, xs):
         d = torch.sqrt((x - xs) ** 2 + z ** 2 + 1e-12)
@@ -147,7 +172,7 @@ def train(model="A", seed=0, steps=6000, n_col=2000, lam=1.0, lr=1e-3, log_every
     reciprocity loss on random surface pairs (used only as a control in the final test)."""
     torch.manual_seed(seed)
     gen = torch.Generator().manual_seed(gen_offset + seed)
-    net = Tomo() if net is None else net
+    net = Tomo(vspan_for(model)) if net is None else net
     tab = torch.tensor(picks_table(dataset(model), TRAIN_SRC))
     x, z, xs, tp = tab[:, 0], tab[:, 1], tab[:, 2], tab[:, 3]
     opt = torch.optim.Adam(net.parameters(), lr=lr)
@@ -204,8 +229,10 @@ def save(net, name):
 
 
 def load(name):
-    net = Tomo()
-    net.load_state_dict(torch.load(NETS / f"{name}.pt"))
+    sd = torch.load(NETS / f"{name}.pt")
+    sd.setdefault("vspan", torch.tensor(3.0))                         # nets saved before vspan existed
+    net = Tomo(float(sd["vspan"]))
+    net.load_state_dict(sd)
     return net
 
 
