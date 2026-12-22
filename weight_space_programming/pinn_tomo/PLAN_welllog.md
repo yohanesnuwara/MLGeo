@@ -92,3 +92,27 @@ Train new networks on C, M4 and M5, seeds 0-2 (9 runs).  On each, score these ar
 - **Secondary:** per geology; number of runs improved; the edit against each of arms 3-6; `v_well`; `v_all`.
 
 Every run is reported.
+
+## Design phase record (written before the blind test)
+
+- **Diagnosis** (`diagnose_welllog.py`, `log/diagnose_welllog.txt`):
+  - The PINN is fairly accurate at the well, because the VSP receivers constrain it there.  At depth away from the
+    well it is too slow by 0.06-0.34 km/s.
+  - The log's correction points the right way on all 6 networks but is about a third of what is needed away from
+    the well.
+- **Bug found and fixed.**  A method check with a perfect log found a bug in `welltie.column`: zero padding in the
+  smoothing gave false low velocities at the ends of the log.  After the fix, the checkshot calibration recovers
+  the 3% bias to within about 0.5-0.75%.
+- **Pass 1, L1** (a laterally constant shift).  Not eligible: traveltimes 52% worse.
+- **Pass 2, L2** (network where rays reach, log trend where they do not).  Not eligible: velocity away from the
+  well better on 6/6 networks, but traveltimes 10% worse.  The cause is geology A's dipping layer: a 1D log
+  extended sideways puts the layer too shallow down-dip.  The PINN's own image does not carry the deep dip (wrong
+  sign on 2 of 3 A seeds), so it cannot steer the log along structure.
+- **Pass 3, L3** (L2, with the log's lateral reach on each side chosen by misfit to the TRAINING picks).
+  **ELIGIBLE:** mean `v_away` down 0.030 km/s, better on 5/6, never worse, `tt_fmm` -0.1%.
+- **Frozen.**  The final edit is `edits_welllog/L3_prior_checked_by_picks.py`.  The design phase stopped at 3 of
+  10 passes, because further passes would only tune against the design truth.
+- **Details of the blind arms, fixed now:**
+  - The retrain-with-log control gets the log after the same checkshot calibration the edit computes on the
+    unedited network.
+  - The 1D baseline uses that same calibrated log below 0.1 km and the unedited network above.

@@ -1,0 +1,6 @@
+A s0: calib s 1.0225 (picks RMS 1.61 ms) | PINN err at well rms shallow 0.045 deep 0.080 | log-suggested corr mean deep +0.006 | corr(err_well, err_away) shallow -0.60 deep +0.38 | mean err away deep -0.103 at well deep +0.016
+A s1: calib s 1.0225 (picks RMS 1.61 ms) | PINN err at well rms shallow 0.052 deep 0.147 | log-suggested corr mean deep +0.087 | corr(err_well, err_away) shallow +0.06 deep +0.82 | mean err away deep -0.237 at well deep -0.065
+A s2: calib s 1.0225 (picks RMS 1.60 ms) | PINN err at well rms shallow 0.054 deep 0.100 | log-suggested corr mean deep +0.121 | corr(err_well, err_away) shallow -0.68 deep +0.21 | mean err away deep -0.342 at well deep -0.099
+M1 s0: calib s 1.0325 (picks RMS 1.98 ms) | PINN err at well rms shallow 0.065 deep 0.128 | log-suggested corr mean deep +0.018 | corr(err_well, err_away) shallow +0.69 deep +0.54 | mean err away deep -0.058 at well deep -0.023
+M1 s1: calib s 1.0300 (picks RMS 1.99 ms) | PINN err at well rms shallow 0.065 deep 0.133 | log-suggested corr mean deep +0.029 | corr(err_well, err_away) shallow +0.64 deep +0.58 | mean err away deep -0.077 at well deep -0.029
+M1 s2: calib s 1.0300 (picks RMS 1.99 ms) | PINN err at well rms shallow 0.068 deep 0.127 | log-suggested corr mean deep +0.028 | corr(err_well, err_away) shallow +0.72 deep +0.51 | mean err away deep -0.089 at well deep -0.029
