@@ -1,0 +1,7 @@
+M4 diagnostic: H1-style model with calibration s fixed vs estimated
+  s0 s=1.0: v_away 0.247  (unedited 0.259)
+  s0 s=1.03: v_away 0.257  (unedited 0.259)
+  s0 s=1.05: v_away 0.269  (unedited 0.259)
+  s2 s=1.0: v_away 0.251  (unedited 0.248)
+  s2 s=1.03: v_away 0.261  (unedited 0.248)
+  s2 s=1.05: v_away 0.272  (unedited 0.248)
