@@ -55,3 +55,17 @@ geology B) still lower held-out traveltime error on a much harder, standard benc
     checked: A_s0 still scores 3.565 ms).
   - `build_marmousi.py` converts the RSF file to npz.
   - `final_marmousi.py` runs the test once.
+
+## Amendment 1: model source (written before the file was read)
+
+- **The planned source is gone.**  The Madagascar data server no longer serves `marmvel.hh`: every data path on
+  ahay.org now redirects to the wiki front page.  The SEG open-data bucket on S3 answers Access Denied.
+- **Replacement.**  The 2D Marmousi P-wave model distributed by the Devito project (github.com/devitocodes/data,
+  `Simple2D/vp_marmousi_bi`).  The format is the one Devito's `demo_model('marmousi2d-isotropic')` uses: raw float32,
+  1601 x 401 samples, x-major, 7.5 m spacing (12 km x 3 km), velocity in km/s.
+- **Windows unchanged.**  The same coordinates as before (x 1-3, 4-6 and 6-8 km; z 0.5-1.5 km), now read in this
+  file's frame.  They were fixed before any look at the model and are not moved after it.
+- **Allowed checks before training.**  Only format checks: the shape, the velocity range, and that the water layer
+  (about 1.5 km/s) is at the top.  No look at traveltimes or networks.
+- **Not committed.**  The converted file (`data_marmousi/`) is left out of git; `build_marmousi.py --devito PATH`
+  rebuilds it.

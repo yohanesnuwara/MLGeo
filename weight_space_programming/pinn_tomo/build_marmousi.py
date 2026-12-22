@@ -1,5 +1,6 @@
 """Convert the Madagascar Marmousi velocity file (RSF header-with-data, marmvel.hh) to data_marmousi/marmvel.npz.
     python -I build_marmousi.py /path/to/marmvel.hh
+    python -I build_marmousi.py --devito /path/to/devitocodes/data/Simple2D/vp_marmousi_bi
 Reads the RSF text header (n1, n2, d1, d2, o1, o2, data_format, esize) and the binary block after the \\x0c\\x0c\\x04
 separator.  Axis 1 is depth.  Units are converted to km and km/s."""
 import re
@@ -8,6 +9,15 @@ from pathlib import Path
 
 import numpy as np
 
+if sys.argv[1] == "--devito":                          # Devito data repo: Simple2D/vp_marmousi_bi (PLAN amendment 1)
+    v = np.fromfile(sys.argv[2], dtype="<f4").reshape(1601, 401).T  # (z, x), km/s
+    z, x = np.arange(401) * 0.0075, np.arange(1601) * 0.0075
+    out = Path(__file__).parent / "data_marmousi" / "marmvel.npz"
+    out.parent.mkdir(exist_ok=True)
+    np.savez_compressed(out, v=v, z=z, x=x)
+    print(f"{out}: {v.shape} (z x x), x 0-{x[-1]:.2f} km, z 0-{z[-1]:.2f} km, v {v.min():.3f}-{v.max():.3f} km/s, "
+          f"top row mean {v[0].mean():.3f}, bottom row mean {v[-1].mean():.3f}")
+    sys.exit()
 raw = Path(sys.argv[1]).read_bytes()
 sep = raw.find(b"\x0c\x0c\x04")
 assert sep > 0, "not an RSF .hh file"

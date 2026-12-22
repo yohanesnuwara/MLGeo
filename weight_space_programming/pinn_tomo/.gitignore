@@ -1,2 +1,3 @@
 nets/*.pt
 log/*.out
+data_marmousi/
