@@ -116,3 +116,39 @@ Every run is reported.
   - The retrain-with-log control gets the log after the same checkshot calibration the edit computes on the
     unedited network.
   - The 1D baseline uses that same calibrated log below 0.1 km and the unedited network above.
+
+## Outcome (run once, `log/final_welllog.jsonl`): PRIMARY FAIL
+
+`v_away` (km/s) / `tt_fmm` (ms) per run:
+
+| Geology | Seed | Unedited | Edited | Retrain + log | Placebo | 1D baseline | +500 Adam |
+|---|---|---|---|---|---|---|---|
+| C | 0 | 0.291 / 4.7 | 0.289 / 4.7 | 0.158 / 7.1 | 0.297 / 4.7 | 0.143 / 9.7 | 0.292 / 4.8 |
+| C | 1 | 0.244 / 3.4 | 0.153 / 3.6 | 0.148 / 6.6 | 0.346 / 3.5 | 0.143 / 10.8 | 0.243 / 3.4 |
+| C | 2 | 0.261 / 3.5 | 0.261 / 3.5 | 0.172 / 6.8 | 0.261 / 3.5 | 0.145 / 10.7 | 0.261 / 3.5 |
+| M4 | 0 | 0.259 / 6.1 | 0.286 / 6.0 | 0.327 / 26.5 | 0.261 / 6.1 | 0.282 / 7.9 | 0.259 / 5.9 |
+| M4 | 1 | 0.298 / 5.9 | 0.280 / 5.8 | 0.303 / 28.1 | 0.296 / 5.9 | 0.285 / 7.3 | 0.299 / 5.9 |
+| M4 | 2 | 0.248 / 5.4 | 0.245 / 5.4 | 0.267 / 37.4 | 0.248 / 5.4 | 0.285 / 9.0 | 0.248 / 5.4 |
+| M5 | 0 | 0.369 / 10.4 | 0.417 / 10.3 | 0.400 / 19.8 | 0.330 / 9.3 | 0.432 / 8.0 | 0.367 / 10.3 |
+| M5 | 1 | 0.348 / 7.3 | 0.414 / 7.3 | 0.373 / 22.0 | 0.332 / 7.3 | 0.432 / 8.7 | 0.348 / 7.4 |
+| M5 | 2 | 0.354 / 8.6 | 0.355 / 8.6 | 0.396 / 24.0 | 0.347 / 8.5 | 0.431 / 8.0 | 0.354 / 8.5 |
+| **Mean** | | **0.297 / 6.15** | **0.300 / 6.14** | 0.283 / 19.80 | 0.302 / 6.03 | 0.286 / 8.89 | 0.297 / 6.12 |
+
+- **PRIMARY: FAIL.**  Mean `v_away` rose 0.2968 -> 0.3001 km/s.  The traveltime guard held (6.154 -> 6.139 ms).
+- **Runs:** the edit was better on 4/9, clearly worse on 3 (M4 s0, M5 s0, M5 s1), and a no-op on 1.
+- **By geology:** C -11.7% (good), M4 +0.8% (flat), M5 +10.9% (bad).
+- **One well is not enough in folded Marmousi, for any method.**  On M4 and M5, retraining with the log and the 1D
+  baseline are also worse than unedited.  On geology C both clearly improve the velocity (about -40%), but
+  traveltimes get 1.8-2.7x worse.  So the well carries real information in C, and the edit captured only part of it
+  while keeping traveltimes.
+- **The guard fails where it matters most.**  On all three bad runs the edit extended the log fully to one side,
+  because that cut the training-pick misfit by about 0.1 ms.  First arrivals barely depend on the deep velocity,
+  which is exactly why that part was unconstrained in the first place.  So the traveltime self-check cannot vet a
+  change there.
+- **The placebo beat the edit on M5**, so this window's own well is less representative of it than another
+  geology's log.
+- **Calibration overestimated the bias on M4 and M5:** s = 1.035-1.0525 against the true 1.03.  The single
+  near-well shot crosses complex shallow structure.
+- **Lesson for a next study:** carrying a log away from a well needs structural information (horizons, formation
+  tops from more wells, or a dip field from a seismic image).  Neither first arrivals nor the PINN's own image
+  provide it.

@@ -162,6 +162,34 @@ python final_marmousi.py
 python make_marmousi_figure.py
 ```
 
+## Well-log velocity edits: blind test failed ([`PLAN_welllog.md`](PLAN_welllog.md))
+
+**Question.**  Can a sonic log from one well (synthetic, with a 3% sonic bias and noise, delivered as DT) be used to
+fix a trained PINN's velocity model by editing it, without retraining, and improve the model *away* from the well?
+
+**Design** (geology A and Marmousi M1, 3 seeds each; 3 of 10 passes used):
+- **Diagnosis.**  The PINN is fairly good at the well, where the VSP receivers constrain it, and too slow at depth
+  away from it.
+- **Calibration.**  A checkshot-style calibration from the well's picks recovers the log's bias.
+- **Passes 1-2.**  Extending the log sideways improved the velocity but broke the traveltimes, because geology A's
+  layer dips.
+- **Pass 3 (eligible, frozen).**  Use the network where rays reach and the calibrated log trend where they do not,
+  with the log's lateral reach on each side chosen by misfit to the training picks.
+
+![Well-log blind test](figures/fig_welllog.png)
+
+**Blind result** (geology C plus new Marmousi windows M4 and M5, 3 seeds each): **PRIMARY FAIL.**
+- **Overall.**  Mean velocity error away from the well 0.297 -> 0.300 km/s.  Better on 4/9 runs, clearly worse on
+  3.  Traveltimes held.
+- **By geology.**  Geology C improved (-11.7%), M4 was flat, M5 got worse (+10.9%).
+- **Not just the edit.**  In the folded Marmousi windows, *every* way of using the single well made the velocity
+  worse, retraining with the log included.  On geology C, retraining with the log and simply extending it sideways
+  improved the velocity about 40% but made traveltimes 2-3 times worse.
+- **Why the safeguard failed.**  First arrivals barely depend on the deep velocity, which is why it was
+  unconstrained in the first place.  So a traveltime check cannot tell a better deep model from a worse one.
+- **What it would take.**  Carrying a log away from a well needs structure: horizons, tops from more wells, or a
+  dip field from a seismic image.
+
 ## Velocity-network weight edits: no eligible edit found ([`PLAN_velocity.md`](PLAN_velocity.md))
 
 **Question.**  Can an in-tensor edit to the trained velocity network (class W: changing the weights themselves,
