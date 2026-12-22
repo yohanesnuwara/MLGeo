@@ -34,9 +34,9 @@ def tt_train_fmm(V, model):
 def job(args):
     model, recipe, tag = args
     import torch
-    torch.set_num_threads(1)
-    import core as C
+    import core as C               # core sets 4 threads on import: set 1 AFTER importing it (4 workers on 4 CPUs)
     import vtools as T
+    torch.set_num_threads(1)
     t = time.time()
     net = C.train(model, 0, log_every=0, **recipe)
     C.save(net, f"{model}_s0_{tag}")
