@@ -8,7 +8,7 @@ import numpy as np
 import core as C
 import vtools as T
 
-H_SEED = {"A": 71, "B": 72, "C": 73, "D": 74, "M1": 81, "M2": 82, "M3": 83, "M4": 84, "M5": 85, "M6": 86, "M7": 87, "E": 75, "M8": 88, "M9": 89}
+H_SEED = {"A": 71, "B": 72, "C": 73, "D": 74, "M1": 81, "M2": 82, "M3": 83, "M4": 84, "M5": 85, "M6": 86, "M7": 87, "E": 75, "M8": 88, "M9": 89, "F": 76, "G": 77, "M10": 90}
 
 
 def horizons(model, k=4):

@@ -41,7 +41,8 @@ def _sig(a):
 MARM = {"M1": (1.0, 0.5), "M2": (4.0, 0.5), "M3": (6.0, 0.5),            # PLAN_marmousi.md
         "M4": (8.0, 0.5), "M5": (10.0, 0.5),                               # PLAN_welllog.md (blind)
         "M6": (3.0, 1.5), "M7": (7.0, 1.5),                                # PLAN_horizon.md (blind, deeper)
-        "M8": (0.0, 1.5), "M9": (9.5, 1.5)}                                # PLAN_conventional.md (blind, deeper)          # Marmousi windows: (x0, z0) km, 2 x 1 km
+        "M8": (0.0, 1.5), "M9": (9.5, 1.5),                                # PLAN_conventional.md (blind, deeper)
+        "M10": (5.0, 1.5)}                                                 # PLAN_strongpinn.md (blind, deeper)          # Marmousi windows: (x0, z0) km, 2 x 1 km
 MARM_FILE = ROOT / "data_marmousi" / "marmvel.npz"
 _marm = {}
 
@@ -94,13 +95,25 @@ def velocity(model, X, Z):
         up = 0.06 * _sig((0.6 - X) / 0.01)                                                # reverse fault, left side up
         v = v + 0.45 * _sig((Z - (0.70 + 0.10 * (X - 1.0)) + up) / 0.02)                 # dipping, faulted interface
         v = v + 0.35 * np.exp(-((X - 1.5) ** 2 / (2 * 0.12 ** 2) + (Z - 0.52) ** 2 / (2 * 0.05 ** 2)))  # fast lens
+    elif model == "F":   # blind geology for the stronger-PINN study (PLAN_strongpinn.md)
+        v = 1.6 + 1.0 * Z
+        thick = 0.12 - 0.05 * (X - 1.0)                                                   # fast layer thins rightward
+        v = v + 0.40 * (_sig((Z - 0.25) / 0.015) - _sig((Z - 0.25 - np.clip(thick, 0.02, None)) / 0.015))
+        v = v + 0.50 * _sig((Z - (0.68 + 0.06 * np.cos(np.pi * (X - 1.0)))) / 0.02)       # gentle syncline
+        v = v - 0.30 * np.exp(-((X - 0.55) ** 2 / (2 * 0.18 ** 2) + (Z - 0.48) ** 2 / (2 * 0.06 ** 2)))  # low-velocity zone
+    elif model == "G":   # blind geology for the stronger-PINN study (PLAN_strongpinn.md)
+        v = 1.55 + 1.05 * Z
+        drop = 0.06 * _sig((0.7 - X) / 0.01)                                                # normal fault, left side down
+        v = v + 0.30 * _sig((Z - (0.30 + 0.05 * (X - 1.0)) - drop) / 0.02)
+        v = v + 0.35 * _sig((Z - (0.55 - 0.08 * (X - 1.0)) - drop) / 0.02)
+        v = v + 0.40 * _sig((Z - (0.80 + 0.12 * (X - 1.0)) - drop) / 0.02)
     else:
         raise ValueError(model)
     return v
 
 
 LOG_SEED = {"A": 51, "B": 52, "C": 53, "D": 54, "M1": 61, "M2": 62, "M3": 63, "M4": 64, "M5": 65, "M6": 66,
-            "M7": 67, "E": 55, "M8": 68, "M9": 69}
+            "M7": 67, "E": 55, "M8": 68, "M9": 69, "F": 56, "G": 57, "M10": 70}
 
 
 def welllog(model):
@@ -133,7 +146,8 @@ def dataset(model):
     iz, ix = rec_idx()
     T = np.stack([fmm_times(model, xs)[iz, ix] for xs in SOURCES])          # (10, 60)
     noise = np.random.default_rng({"A": 11, "B": 22, "C": 33, "D": 34, "M1": 41, "M2": 42, "M3": 43, "M4": 44, "M5": 45, "M6": 46,
-                                  "M7": 47, "E": 35, "M8": 48, "M9": 49}[model]).normal(0, NOISE_MS / 1000, T.shape)
+                                  "M7": 47, "E": 35, "M8": 48, "M9": 49, "F": 36, "G": 37,
+                                  "M10": 50}[model]).normal(0, NOISE_MS / 1000, T.shape)
     d = {"T": T, "picks": T + noise, "src": SOURCES, "rec": REC}
     np.savez(p, **d)
     return d
