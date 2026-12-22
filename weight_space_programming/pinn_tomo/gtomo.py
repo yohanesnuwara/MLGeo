@@ -22,7 +22,7 @@ NZ, NX = XG.shape
 SIGMA = C.NOISE_MS / 1000
 LAMS = (3.0, 1.0, 0.3, 0.1)
 LAM_UNIT = 1.0        # design-phase setting (PLAN_conventional.md)
-LAM_D = 0.3           # design-phase setting: damping toward the prior in C3, same units
+LAM_D = 0.1           # design-phase setting: damping toward the prior in C3 (pass 2: 0.3 -> 0.1, C3 misfit 3-4 ms > 2.2 target)
 ITERS = 8
 A_KRIG = 0.5
 
