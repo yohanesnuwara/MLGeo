@@ -80,3 +80,23 @@ From `wtools.py`:
   `v_away`.  This test is to measure that, not to hide it.
 
 Every run is reported.
+
+## Design phase record (`log/cpasses.jsonl`)
+
+**Fixes before the first scored pass.**  Rays now stop at the fast-marching source circle.  Forward times are now
+computed on the 0.01 km grid: coarse-grid times were up to 10 ms wrong next to the source.
+
+`v_away` (km/s) / `tt_fmm` (ms), mean over A, C, M4 and M5 (seed 0):
+
+| Pass | Setting | P0 | P1 | C1 | C2 | C3 | C4 |
+|---|---|---|---|---|---|---|---|
+| 1 | as pre-registered (LAM_D 0.3) | 0.281 / 6.54 | 0.246 / 6.33 | 0.186 / 4.28 | 0.257 / 2.23 | 0.184 / 3.66 | 0.251 / 4.27 |
+| 2 | LAM_D 0.1 (C3 underfit the picks: 3-4 ms) | same | same | same | same | 0.184 / 2.88 | same |
+| 3 | LAM_D 0.03 (A still underfit) | same | same | same | same | **0.182 / 2.17** | same |
+
+**What the design data already show:**
+- **Plain grid tomography (C2)** fits held-out traveltimes at the noise level (2.2 ms, against 6.5 for the PINN).
+  Its velocity is also better than the unedited PINN's.
+- **With the structural prior (C3)** it is the best method on both metrics.
+- **Frozen:** LAM_UNIT 1, LAM_D 0.03, ITERS 8, lam in {3, 1, 0.3, 0.1} by the discrepancy principle, and
+  A_KRIG 0.5.  The design phase stopped at 3 of 5 passes.
