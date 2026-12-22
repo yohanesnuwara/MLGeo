@@ -167,9 +167,12 @@ def colloc(n, gen):
 
 
 def train(model="A", seed=0, steps=6000, n_col=2000, lam=1.0, lr=1e-3, log_every=1000, net=None, recip_lam=0.0,
-          gen_offset=1000):
+          gen_offset=1000, history=None, snap_steps=()):
     """Defaults reproduce the baseline recipe.  net: continue from these weights.  recip_lam > 0 adds a
-    reciprocity loss on random surface pairs (used only as a control in the final test)."""
+    reciprocity loss on random surface pairs (used only as a control in the final test).
+    history: optional dict, filled every 50 steps with the training loss terms and every 250 steps with held-out
+    traveltime RMSE and velocity RMSE (no-grad, no random draws, so the training itself is unchanged).
+    snap_steps: steps at which to store the velocity grid in history["snaps"]."""
     torch.manual_seed(seed)
     gen = torch.Generator().manual_seed(gen_offset + seed)
     net = Tomo(vspan_for(model)) if net is None else net
@@ -188,14 +191,43 @@ def train(model="A", seed=0, steps=6000, n_col=2000, lam=1.0, lr=1e-3, log_every
             b = 0.1 + torch.rand(n_col // 4, generator=gen) * 1.8
             zz = torch.zeros_like(a)
             loss = loss + recip_lam * (((net.T(a, zz, b) - net.T(b, zz, a)) / 0.01) ** 2).mean()
+        if history is not None:
+            _record(history, net, model, k, data, r, snap_steps)
         opt.zero_grad()
         loss.backward()
         opt.step()
         sched.step()
+        if history is not None and k == steps - 1:
+            _record(history, net, model, steps, None, None, snap_steps, force=True)
         if log_every and (k % log_every == 0 or k == steps - 1):
             print(f"  step {k:5d}  data {data.mean().item():.4f}  res {(r ** 2).mean().item():.5f}  {time.time() - t0:.0f}s",
                   flush=True)
     return net
+
+
+def _record(h, net, model, k, data, r, snap_steps, force=False):
+    sub = (slice(None, None, 8), slice(None, None, 8))
+    if data is not None and k % 50 == 0:
+        h.setdefault("step", []).append(k)
+        h.setdefault("train_rms_ms", []).append(10 * float(data.mean().detach().sqrt()))   # data term back to ms
+        h.setdefault("eik_rms", []).append(float((r ** 2).mean().detach().sqrt()))
+    if k % 250 == 0 or force:
+        d = dataset(model)
+        tab = torch.tensor(picks_table(d, TEST_SRC))
+        with torch.no_grad():
+            err = net.T(tab[:, 0], tab[:, 1], tab[:, 2]).numpy() - tab[:, 4].numpy()
+            gx = torch.tensor(GX[sub].ravel(), dtype=torch.float32)
+            gz = torch.tensor(GZ[sub].ravel(), dtype=torch.float32)
+            vp = net.v(gx, gz).numpy().reshape(GX[sub].shape)
+        h.setdefault("eval_step", []).append(k)
+        h.setdefault("test_rmse_ms", []).append(float(1000 * np.sqrt((err ** 2).mean())))
+        h.setdefault("v_rmse", []).append(float(np.sqrt(((vp - velocity(model, GX[sub], GZ[sub])) ** 2).mean())))
+    if k in snap_steps or (force and k not in h.get("snap_step", [])):
+        with torch.no_grad():
+            gx = torch.tensor(GX[sub].ravel(), dtype=torch.float32)
+            gz = torch.tensor(GZ[sub].ravel(), dtype=torch.float32)
+            h.setdefault("snap_step", []).append(k)
+            h.setdefault("snaps", []).append(net.v(gx, gz).numpy().reshape(GX[sub].shape))
 
 
 # ---------------------------------------------------------------------------------------------- evaluation

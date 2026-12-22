@@ -139,6 +139,21 @@ benchmark?
 - **What the edit does not touch.**  It does not change the velocity image, and the PINN baselines themselves are
   much less accurate on Marmousi (5.3 ms vs 2.1 ms on B).
 
+**Explanatory figures** (`viz_marmousi.py`; loss curves from `hist_marmousi.py`, which retrains seed 0 with a loss
+recorder and reproduces the logged networks exactly):
+
+- **The model and the survey.**  Marmousi, the three windows, and window M3 with its shots, receivers, wavefronts and
+  rays.  ![survey](figures/fig_marmousi_1_survey.png)
+- **The inversion.**  True velocity, the initial PINN (about constant), the inverted PINN and the residual.  First
+  arrivals resolve only the shallow, ray-covered part.  The faulted windows keep large errors.
+  ![inversion](figures/fig_marmousi_2_inversion.png)
+- **Convergence.**  Training-pick misfit falls to the 2 ms noise level.  Held-out misfit plateaus early on M2 and
+  M3 (about 8 and 6 ms) and creeps up slightly: a generalisation gap, not a fit problem.
+  ![convergence](figures/fig_marmousi_3_convergence.png)
+- **Forward view of the edit.**  A held-out shot gather before and after the edit (the shot with the median
+  improvement).  The panels give the per-shot RMSE for all 5 held-out shots (one gets worse) and the reciprocity
+  error of the unedited PINN, which the edit targets.  ![forward](figures/fig_marmousi_4_forward.png)
+
 Reproduce with:
 
 ```bash
