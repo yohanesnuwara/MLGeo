@@ -38,7 +38,8 @@ def _sig(a):
     return 1 / (1 + np.exp(-a))
 
 
-MARM = {"M1": (1.0, 0.5), "M2": (4.0, 0.5), "M3": (6.0, 0.5)}          # Marmousi windows: (x0, z0) km, 2 x 1 km
+MARM = {"M1": (1.0, 0.5), "M2": (4.0, 0.5), "M3": (6.0, 0.5),            # PLAN_marmousi.md
+        "M4": (8.0, 0.5), "M5": (10.0, 0.5)}                               # PLAN_welllog.md (blind)          # Marmousi windows: (x0, z0) km, 2 x 1 km
 MARM_FILE = ROOT / "data_marmousi" / "marmvel.npz"
 _marm = {}
 
@@ -84,6 +85,19 @@ def velocity(model, X, Z):
     return v
 
 
+LOG_SEED = {"A": 51, "B": 52, "C": 53, "M1": 61, "M2": 62, "M3": 63, "M4": 64, "M5": 65}
+
+
+def welllog(model):
+    """Sonic log in the VSP well (PLAN_welllog.md): z 0.10-1.00 km every 2.5 m.  V_log = V_true (1 + 0.03)(1 + e),
+    e = 3% Gaussian per sample smoothed by a 10 m moving average.  Returned as depth (km) and DT (us/ft)."""
+    z = np.round(np.arange(0.10, 1.0 + 1e-9, DX), 4)
+    vt = velocity(model, np.full_like(z, WELL_X), z)
+    e = np.random.default_rng(LOG_SEED[model]).normal(0, 0.03, z.size)
+    e = np.convolve(e, np.ones(4) / 4, mode="same")
+    return z, 304.8 / (vt * 1.03 * (1 + e))
+
+
 def fmm_times(model, xs):
     V = velocity(model, GX, GZ)
     r0 = 4 * DX
@@ -103,7 +117,7 @@ def dataset(model):
         return dict(np.load(p))
     iz, ix = rec_idx()
     T = np.stack([fmm_times(model, xs)[iz, ix] for xs in SOURCES])          # (10, 60)
-    noise = np.random.default_rng({"A": 11, "B": 22, "C": 33, "M1": 41, "M2": 42, "M3": 43}[model]).normal(0, NOISE_MS / 1000, T.shape)
+    noise = np.random.default_rng({"A": 11, "B": 22, "C": 33, "M1": 41, "M2": 42, "M3": 43, "M4": 44, "M5": 45}[model]).normal(0, NOISE_MS / 1000, T.shape)
     d = {"T": T, "picks": T + noise, "src": SOURCES, "rec": REC}
     np.savez(p, **d)
     return d
@@ -167,12 +181,14 @@ def colloc(n, gen):
 
 
 def train(model="A", seed=0, steps=6000, n_col=2000, lam=1.0, lr=1e-3, log_every=1000, net=None, recip_lam=0.0,
-          gen_offset=1000, history=None, snap_steps=()):
+          gen_offset=1000, history=None, snap_steps=(), vlog=None):
     """Defaults reproduce the baseline recipe.  net: continue from these weights.  recip_lam > 0 adds a
     reciprocity loss on random surface pairs (used only as a control in the final test).
     history: optional dict, filled every 50 steps with the training loss terms and every 250 steps with held-out
     traveltime RMSE and velocity RMSE (no-grad, no random draws, so the training itself is unchanged).
-    snap_steps: steps at which to store the velocity grid in history["snaps"]."""
+    snap_steps: steps at which to store the velocity grid in history["snaps"].
+    vlog: optional (z, v) well-log samples at x = WELL_X; adds a velocity misfit in units of 0.05 km/s, weight 1
+    (the retrain-with-log control of PLAN_welllog.md)."""
     torch.manual_seed(seed)
     gen = torch.Generator().manual_seed(gen_offset + seed)
     net = Tomo(vspan_for(model)) if net is None else net
@@ -186,6 +202,10 @@ def train(model="A", seed=0, steps=6000, n_col=2000, lam=1.0, lr=1e-3, log_every
         r = net.residual(cx, cz, cs)
         data = ((net.T(x, z, xs) - tp) / 0.01) ** 2                       # misfit in units of 10 ms
         loss = data.mean() + lam * (r ** 2).mean()
+        if vlog is not None:
+            zl = torch.as_tensor(vlog[0], dtype=torch.float32)
+            vl = torch.as_tensor(vlog[1], dtype=torch.float32)
+            loss = loss + (((net.v(torch.full_like(zl, WELL_X), zl) - vl) / 0.05) ** 2).mean()
         if recip_lam:
             a = 0.1 + torch.rand(n_col // 4, generator=gen) * 1.8
             b = 0.1 + torch.rand(n_col // 4, generator=gen) * 1.8
