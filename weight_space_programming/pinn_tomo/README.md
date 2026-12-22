@@ -109,6 +109,44 @@ python make_figure.py
 `final_test.py` refuses to run again once `log/final_B.jsonl` exists.  Networks (`nets/*.pt`) are not committed;
 the training scripts rebuild them.  The code needs `scikit-fmm` in addition to the main requirements.
 
+## Marmousi test of the frozen reciprocity edit ([`PLAN_marmousi.md`](PLAN_marmousi.md))
+
+**Question.**  Does the reciprocity edit, frozen after geologies A and B, still help on a standard and much harder
+benchmark?
+
+**Setup.**
+- **Model.**  The Madagascar data server no longer serves Marmousi, so the plan was amended, before reading the
+  file, to use the Devito project's copy.
+- **Windows.**  Three 2 x 1 km windows (M1-M3) were fixed by coordinate before the model was read.  The left window
+  is gentle; the two in the faulted centre are not.
+- **Training.**  New PINNs per window, 3 seeds each, same recipe and acquisition.  The edit file is unchanged.
+- **Placebo.**  A new one: the same blend, but averaging over nearby source positions in place of the reciprocal.
+
+![Marmousi](figures/fig_marmousi.png)
+
+**Result: PRIMARY PASS.**
+- **Overall.**  Mean held-out traveltime RMSE over 9 runs: 5.277 -> 5.066 ms (-4.0%).  Better on 9/9 runs and on
+  every window.  MAE 3.17 -> 2.87 ms.
+- **More training does nothing:** 500 more Adam steps, 5.282 ms.
+- **The placebo is worse than the edit on every run** (mean 5.837 ms).  The gain is mostly reciprocity, not
+  smoothing.
+
+**The honest qualifier.**
+- **Retraining wins here.**  Retraining from scratch with a reciprocity loss is better still on Marmousi: 4.868 ms,
+  beating the edit on 5/9 runs, mostly in the faulted windows.  On geology B the edit had beaten that retraining.
+- **So the claim narrows.**  The training-free edit transfers and always helps.  When a full retraining with the
+  same physics is affordable, that retraining can do more on complex models.
+- **What the edit does not touch.**  It does not change the velocity image, and the PINN baselines themselves are
+  much less accurate on Marmousi (5.3 ms vs 2.1 ms on B).
+
+Reproduce with:
+
+```bash
+python -I build_marmousi.py --devito PATH/TO/devitocodes-data/Simple2D/vp_marmousi_bi
+python final_marmousi.py
+python make_marmousi_figure.py
+```
+
 ## Velocity-network weight edits: no eligible edit found ([`PLAN_velocity.md`](PLAN_velocity.md))
 
 **Question.**  Can an in-tensor edit to the trained velocity network (class W: changing the weights themselves,

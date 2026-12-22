@@ -69,3 +69,31 @@ geology B) still lower held-out traveltime error on a much harder, standard benc
   (about 1.5 km/s) is at the top.  No look at traveltimes or networks.
 - **Not committed.**  The converted file (`data_marmousi/`) is left out of git; `build_marmousi.py --devito PATH`
   rebuilds it.
+
+## Outcome (run once, `log/final_marmousi.jsonl`)
+
+Held-out traveltime RMSE (ms):
+
+| Window | Seed | Unedited | Edited | Placebo | +500 Adam | Recip-loss retrain |
+|---|---|---|---|---|---|---|
+| M1 | 0 | 1.504 | 1.439 | 3.461 | 1.509 | 1.659 |
+| M1 | 1 | 1.469 | 1.376 | 3.297 | 1.468 | 1.485 |
+| M1 | 2 | 1.690 | 1.611 | 3.538 | 1.682 | 1.586 |
+| M2 | 0 | 8.434 | 8.082 | 8.138 | 8.449 | 7.341 |
+| M2 | 1 | 8.393 | 8.249 | 8.534 | 8.383 | 8.338 |
+| M2 | 2 | 8.308 | 8.092 | 8.304 | 8.315 | 7.184 |
+| M3 | 0 | 6.255 | 5.707 | 5.774 | 6.274 | 5.298 |
+| M3 | 1 | 5.830 | 5.505 | 5.671 | 5.827 | 5.598 |
+| M3 | 2 | 5.608 | 5.530 | 5.818 | 5.628 | 5.323 |
+| **Mean** | | **5.277** | **5.066** | 5.837 | 5.282 | **4.868** |
+
+- **PRIMARY: PASS.**  The mean fell 5.277 -> 5.066 ms (-4.0%).  The edit was better on 9/9 runs and on every window
+  (M1 -5.1%, M2 -2.8%, M3 -5.4%).  MAE fell 3.17 -> 2.87 ms.
+- **More training does nothing.**  500 more Adam steps: 5.282 ms.
+- **Retraining with a reciprocity loss is better on average** (4.868 ms) and beats the edit on 5/9 runs, mostly in
+  the harder windows M2 and M3.  On M1 it is worse than the edit.  Unlike on geology B, a full retraining with the
+  same physics is the stronger option here.  The edit's advantage is that it needs no retraining.
+- **The placebo is worse than the edit on 9/9 runs** (mean 5.837 ms).  It wrecks M1 and is mixed on M2 and M3
+  (better than unedited on 4/9 runs).  So most of the gain is reciprocity, not smoothing across source position.
+  But on M2 and M3, smoothing alone recovers part of it.
+- **Velocity is unchanged,** as expected for a traveltime-only edit (cover-region velocity RMSE 0.119 km/s in both).

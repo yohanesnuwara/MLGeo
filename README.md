@@ -53,12 +53,17 @@ a blind one.
   never told.
 * **The blind result.**  Held-out traveltime RMSE fell from 2.05 to 1.90 ms (-7.5%), better on all 3 seeds.  It
   beat 500 more Adam steps (2.05) and retraining with a reciprocity loss (2.08).
+* **Marmousi (frozen edit, 3 windows x 3 seeds).**  Mean held-out RMSE fell from 5.28 to 5.07 ms (-4.0%), better
+  on 9/9 runs; a source-smoothing placebo was worse on every run.  Retraining with a reciprocity loss did better
+  still here (4.87 ms), so the edit's advantage on complex models is only that it needs no retraining.
 * **The limit.**  The edit improves traveltime prediction, not the velocity image.
 * **Velocity-network weight edits** (in-tensor, no wrapper): five design passes found no edit that met the
   pre-registered rule.  The best one cut velocity error by 19-38% on 2 of 3 seeds but did nothing on the third and
   made traveltimes worse.  The blind geology was therefore not used.
 
 ![PINN tomography](weight_space_programming/pinn_tomo/figures/fig_pinn_tomo.png)
+
+![Marmousi](weight_space_programming/pinn_tomo/figures/fig_marmousi.png)
 
 ## P-sonic (DT) log prediction in well 15/9-F-11B and 15/9-F-1C ([Notebook](https://github.com/yohanesnuwara/volve-machine-learning/blob/main/notebook/volve_p_sonic_prediction_final.ipynb))
 
