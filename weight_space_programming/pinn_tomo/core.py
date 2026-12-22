@@ -39,7 +39,8 @@ def _sig(a):
 
 
 MARM = {"M1": (1.0, 0.5), "M2": (4.0, 0.5), "M3": (6.0, 0.5),            # PLAN_marmousi.md
-        "M4": (8.0, 0.5), "M5": (10.0, 0.5)}                               # PLAN_welllog.md (blind)          # Marmousi windows: (x0, z0) km, 2 x 1 km
+        "M4": (8.0, 0.5), "M5": (10.0, 0.5),                               # PLAN_welllog.md (blind)
+        "M6": (3.0, 1.5), "M7": (7.0, 1.5)}                                # PLAN_horizon.md (blind, deeper)          # Marmousi windows: (x0, z0) km, 2 x 1 km
 MARM_FILE = ROOT / "data_marmousi" / "marmvel.npz"
 _marm = {}
 
@@ -80,12 +81,19 @@ def velocity(model, X, Z):
         v = v + 0.55 * _sig((Z - top) / 0.025)
         v = v - 0.35 * np.exp(-((X - 1.55) ** 2 / (2 * 0.18 ** 2) + (Z - 0.22) ** 2 / (2 * 0.05 ** 2)))  # slow channel
         v = v + 0.3 * np.exp(-((X - 0.35) ** 2 / (2 * 0.10 ** 2) + (Z - 0.75) ** 2 / (2 * 0.12 ** 2)))   # deep fast block
+    elif model == "D":   # blind geology for the horizon study (PLAN_horizon.md); added before that study began
+        v = 1.6 + 0.9 * Z
+        drop = 0.08 * _sig((X - 1.35) / 0.01)                                 # normal fault: right side down
+        v = v + 0.45 * _sig((Z - (0.40 + 0.12 * (X - 1.0)) - drop) / 0.02)     # interface dipping right
+        v = v + 0.50 * _sig((Z - (0.72 - 0.10 * (X - 1.0)) - drop) / 0.02)     # interface dipping left
+        v = v - 0.30 * np.exp(-((X - 0.45) ** 2 / (2 * 0.15 ** 2) + (Z - 0.25) ** 2 / (2 * 0.05 ** 2)))  # slow lens
     else:
         raise ValueError(model)
     return v
 
 
-LOG_SEED = {"A": 51, "B": 52, "C": 53, "M1": 61, "M2": 62, "M3": 63, "M4": 64, "M5": 65}
+LOG_SEED = {"A": 51, "B": 52, "C": 53, "D": 54, "M1": 61, "M2": 62, "M3": 63, "M4": 64, "M5": 65, "M6": 66,
+            "M7": 67}
 
 
 def welllog(model):
@@ -117,7 +125,8 @@ def dataset(model):
         return dict(np.load(p))
     iz, ix = rec_idx()
     T = np.stack([fmm_times(model, xs)[iz, ix] for xs in SOURCES])          # (10, 60)
-    noise = np.random.default_rng({"A": 11, "B": 22, "C": 33, "M1": 41, "M2": 42, "M3": 43, "M4": 44, "M5": 45}[model]).normal(0, NOISE_MS / 1000, T.shape)
+    noise = np.random.default_rng({"A": 11, "B": 22, "C": 33, "D": 34, "M1": 41, "M2": 42, "M3": 43, "M4": 44, "M5": 45, "M6": 46,
+                                  "M7": 47}[model]).normal(0, NOISE_MS / 1000, T.shape)
     d = {"T": T, "picks": T + noise, "src": SOURCES, "rec": REC}
     np.savez(p, **d)
     return d
@@ -181,14 +190,15 @@ def colloc(n, gen):
 
 
 def train(model="A", seed=0, steps=6000, n_col=2000, lam=1.0, lr=1e-3, log_every=1000, net=None, recip_lam=0.0,
-          gen_offset=1000, history=None, snap_steps=(), vlog=None):
+          gen_offset=1000, history=None, snap_steps=(), vlog=None, vprior=None):
     """Defaults reproduce the baseline recipe.  net: continue from these weights.  recip_lam > 0 adds a
     reciprocity loss on random surface pairs (used only as a control in the final test).
     history: optional dict, filled every 50 steps with the training loss terms and every 250 steps with held-out
     traveltime RMSE and velocity RMSE (no-grad, no random draws, so the training itself is unchanged).
     snap_steps: steps at which to store the velocity grid in history["snaps"].
     vlog: optional (z, v) well-log samples at x = WELL_X; adds a velocity misfit in units of 0.05 km/s, weight 1
-    (the retrain-with-log control of PLAN_welllog.md)."""
+    (the retrain-with-log control of PLAN_welllog.md).
+    vprior: optional (x, z, v) velocity prior points, same misfit (retrain control of PLAN_horizon.md)."""
     torch.manual_seed(seed)
     gen = torch.Generator().manual_seed(gen_offset + seed)
     net = Tomo(vspan_for(model)) if net is None else net
@@ -206,6 +216,9 @@ def train(model="A", seed=0, steps=6000, n_col=2000, lam=1.0, lr=1e-3, log_every
             zl = torch.as_tensor(vlog[0], dtype=torch.float32)
             vl = torch.as_tensor(vlog[1], dtype=torch.float32)
             loss = loss + (((net.v(torch.full_like(zl, WELL_X), zl) - vl) / 0.05) ** 2).mean()
+        if vprior is not None:
+            px, pz, pv = (torch.as_tensor(a, dtype=torch.float32) for a in vprior)
+            loss = loss + (((net.v(px, pz) - pv) / 0.05) ** 2).mean()
         if recip_lam:
             a = 0.1 + torch.rand(n_col // 4, generator=gen) * 1.8
             b = 0.1 + torch.rand(n_col // 4, generator=gen) * 1.8
