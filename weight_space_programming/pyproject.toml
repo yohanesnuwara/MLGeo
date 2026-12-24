@@ -1,0 +1,23 @@
+[project]
+name = "weight-space-programming"
+version = "0.1.0"
+description = "LLM-designed edits of trained networks for geoscience (DT logs, PINN traveltime tomography)"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=2.5",
+    "scipy",
+    "pandas>=3.1",
+    "scikit-learn>=1.9",
+    "matplotlib>=3.11",
+    "torch>=2.15",          # for a GPU, install the CUDA build first (see LOCAL_RUN.md)
+    "safetensors>=0.8",
+    "scikit-fmm>=2025.6",
+    "lasio>=0.34",
+    "anthropic>=2.25",      # LLM harness (pinn_tomo/llm_harness)
+]
+
+[project.optional-dependencies]
+tabpfn = ["tabpfn==10.3.0"]   # DT-log study only
+
+[tool.uv]
+package = false

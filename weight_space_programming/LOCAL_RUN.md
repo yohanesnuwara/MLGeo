@@ -3,12 +3,23 @@
 Everything here was run on CPU in a cloud container: Python 3.13, torch 2.15.  This note says how to set it up on
 your own machine and what to change for a GPU.
 
+## Two ways to run the LLM-editing experiments
+
+1. **Claude Code in VS Code.**  Open this folder.  `CLAUDE.md` gives the agent the protocol rules.  Use it for
+   exploration and design work.
+2. **API harness** (`pinn_tomo/llm_harness/`).  Code enforces the protocol: a sandbox, a budget, a freeze rule and
+   a blind test run once.  Use it for publishable runs and for comparing LLMs.  See its README.
+
 ## Setup
 
 ```bash
-python3.13 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt      # for a GPU, install the CUDA build of torch first (pytorch.org selector)
+uv venv .venv && source .venv/bin/activate
+uv pip install torch --index-url <CUDA wheel index from the pytorch.org selector>   # Blackwell: CUDA 12.8 or later
+uv pip install -r requirements.txt   # (pyproject.toml lists the same; see the note below)
 ```
+
+`pyproject.toml` lists the same dependencies for `uv sync` users.  Install torch's CUDA build afterwards, so the
+CUDA build is the one that stays installed.
 
 TabPFN, used only in the DT-log study, needs your own tokens in the environment: `HF_TOKEN`, plus `TABPFN_TOKEN`
 if your TabPFN version asks for it.  The PINN studies do not need them.

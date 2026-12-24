@@ -8,3 +8,5 @@ safetensors>=0.8
 tabpfn==10.3.0
 lasio>=0.34
 scikit-fmm>=2025.6
+scipy
+anthropic>=2.25   # LLM harness

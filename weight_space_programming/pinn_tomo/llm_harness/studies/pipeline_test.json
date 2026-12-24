@@ -1,0 +1,38 @@
+{
+  "name": "pipeline_test",
+  "goal": "Pipeline test only (offline edit, no API call).",
+  "net_suffix": "_strong",
+  "recipe": {
+    "lam": 100,
+    "steps": 20000,
+    "n_col": 6000,
+    "lr": 0.001
+  },
+  "design": [
+    [
+      "F",
+      0
+    ],
+    [
+      "G",
+      0
+    ]
+  ],
+  "blind": [
+    [
+      "F",
+      1
+    ]
+  ],
+  "budget": 3,
+  "rule": {
+    "max_worst_v_away_increase": 0.002,
+    "max_tt_increase_frac": 0.02,
+    "min_mean_improvement": 0.001
+  },
+  "example_edit": "edits_horizon/H1_log_along_horizons.py",
+  "blind_rule": {
+    "max_tt_increase_frac": 0.02,
+    "min_mean_improvement": 0.001
+  }
+}

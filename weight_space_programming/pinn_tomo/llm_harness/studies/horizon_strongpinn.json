@@ -1,0 +1,100 @@
+{
+  "name": "horizon_strongpinn",
+  "goal": "Lower the velocity error away from the well (v_away) of trained PINNs, using the sonic log and interpreted horizons, without raising the held-out traveltime error (tt_fmm) by more than 2%.",
+  "net_suffix": "_strong",
+  "recipe": {
+    "lam": 100,
+    "steps": 20000,
+    "n_col": 6000,
+    "lr": 0.001
+  },
+  "design": [
+    [
+      "F",
+      0
+    ],
+    [
+      "F",
+      1
+    ],
+    [
+      "F",
+      2
+    ],
+    [
+      "G",
+      0
+    ],
+    [
+      "G",
+      1
+    ],
+    [
+      "G",
+      2
+    ],
+    [
+      "M10",
+      0
+    ],
+    [
+      "M10",
+      1
+    ],
+    [
+      "M10",
+      2
+    ]
+  ],
+  "blind": [
+    [
+      "N4",
+      0
+    ],
+    [
+      "N4",
+      1
+    ],
+    [
+      "N4",
+      2
+    ],
+    [
+      "N5",
+      0
+    ],
+    [
+      "N5",
+      1
+    ],
+    [
+      "N5",
+      2
+    ],
+    [
+      "N6",
+      0
+    ],
+    [
+      "N6",
+      1
+    ],
+    [
+      "N6",
+      2
+    ]
+  ],
+  "budget": 8,
+  "max_repairs": 2,
+  "timeout_s": 900,
+  "rule": {
+    "max_worst_v_away_increase": 0.002,
+    "max_tt_increase_frac": 0.02,
+    "min_mean_improvement": 0.001
+  },
+  "blind_rule": {
+    "max_tt_increase_frac": 0.02,
+    "min_mean_improvement": 0.001
+  },
+  "example_edit": "edits_horizon/H1_log_along_horizons.py"
+}
