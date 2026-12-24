@@ -32,8 +32,9 @@ A bigger network helps only where training fit is not yet at the noise level.
 ### A0. Reciprocity
 
 Hold T(s -> r) = T(r -> s) for surface pairs.  The held-out shot positions are also receiver positions, so this gives
-the PINN information there without using held-out data.  It passed its own blind test earlier
-(`PLAN_reciprocity` / test B).
+the PINN information there without using held-out data.  Reciprocity was the subject of the first study
+(`PLAN.md`, which passed blind test B).  There, an LLM edit improved reciprocity, with a reciprocity loss
+(`recip_lam` in `core.train`) as its control.
 
 ### A0b. Explicit smoothness of v, calibrated to the noise
 
