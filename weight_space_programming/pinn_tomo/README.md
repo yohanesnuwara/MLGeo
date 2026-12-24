@@ -173,6 +173,12 @@ collocation points.  It cut that misfit 6.1 -> 3.35 ms on the design data.
 
 ![Stronger PINN](figures/fig_strongpinn.png)
 
+Velocity sections (seed 0).  On faulted geology G, the edited PINN removes the baseline's large slow and fast errors.
+Tomography with the prior has edge artefacts at the bottom left.  In deep Marmousi, only the tomography with the
+prior recovers the dipping layers; the PINN stays smooth.
+
+![Velocity sections](figures/fig_sections_strongpinn.png)
+
 **Blind result** (new geologies F and G, plus the fresh deep Marmousi window M10):
 - **PRIMARY: PASS.**  The frozen H3 edit still improves the stronger PINN: 0.246 -> 0.212 km/s (-14%), better on
   **9/9** runs, with traveltimes slightly better.
