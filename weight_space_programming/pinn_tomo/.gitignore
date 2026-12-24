@@ -1,3 +1,4 @@
 nets/*.pt
 log/*.out
 data_marmousi/
+data_em3d/

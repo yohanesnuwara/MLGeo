@@ -45,6 +45,18 @@ MARM = {"M1": (1.0, 0.5), "M2": (4.0, 0.5), "M3": (6.0, 0.5),            # PLAN_
         "M10": (5.0, 1.5)}                                                 # PLAN_strongpinn.md (blind, deeper)          # Marmousi windows: (x0, z0) km, 2 x 1 km
 MARM_FILE = ROOT / "data_marmousi" / "marmvel.npz"
 _marm = {}
+EM = {"N1": (1.2, 0.4, 0.3), "N2": (2.4, 2.4, 0.3), "N3": (3.6, 1.4, 0.3)}    # PLAN_moonshot.md: (y, x0, z0) km
+EM_FILE = ROOT / "data_em3d" / "em3d.npz"                                  # 3D elastic Marmousi P velocity, 24 m
+
+
+def _em3d(model, X, Z):
+    from scipy.interpolate import RegularGridInterpolator
+    if "em" not in _marm:
+        d = np.load(EM_FILE)
+        _marm["em"] = RegularGridInterpolator((d["y"], d["x"], d["z"]), d["v"], method="linear")
+    y, x0, z0 = EM[model]
+    X, Z = np.asarray(X, float), np.asarray(Z, float)
+    return _marm["em"](np.stack([np.full(X.size, y), X.ravel() + x0, Z.ravel() + z0], -1)).reshape(X.shape)
 
 
 def _marmousi(model, X, Z):
@@ -59,7 +71,7 @@ def _marmousi(model, X, Z):
 
 def vspan_for(model):
     """PLAN_marmousi.md: v-net range 1-6 km/s if a Marmousi window's max velocity exceeds 3.9 km/s, else 1-4."""
-    if model in MARM and _marmousi(model, GX[::8, ::8], GZ[::8, ::8]).max() > 3.9:
+    if (model in MARM or model in EM) and velocity(model, GX[::8, ::8], GZ[::8, ::8]).max() > 3.9:
         return 5.0
     return 3.0
 
@@ -68,6 +80,8 @@ def velocity(model, X, Z):
     """Geologies A (design), B (blind, reciprocity study), C (blind, velocity study), M1-M3 (Marmousi windows)."""
     if model in MARM:
         return _marmousi(model, X, Z)
+    if model in EM:
+        return _em3d(model, X, Z)
     if model == "A":
         v = 1.6 + 1.0 * Z                                                   # compaction trend
         v = v + 0.6 * _sig((Z - 0.55 - 0.15 * (X - 1.0)) / 0.02)            # dipping fast layer
@@ -113,7 +127,7 @@ def velocity(model, X, Z):
 
 
 LOG_SEED = {"A": 51, "B": 52, "C": 53, "D": 54, "M1": 61, "M2": 62, "M3": 63, "M4": 64, "M5": 65, "M6": 66,
-            "M7": 67, "E": 55, "M8": 68, "M9": 69, "F": 56, "G": 57, "M10": 70}
+            "M7": 67, "E": 55, "M8": 68, "M9": 69, "F": 56, "G": 57, "M10": 70, "N1": 94, "N2": 95, "N3": 96}
 
 
 def welllog(model):
@@ -147,7 +161,7 @@ def dataset(model):
     T = np.stack([fmm_times(model, xs)[iz, ix] for xs in SOURCES])          # (10, 60)
     noise = np.random.default_rng({"A": 11, "B": 22, "C": 33, "D": 34, "M1": 41, "M2": 42, "M3": 43, "M4": 44, "M5": 45, "M6": 46,
                                   "M7": 47, "E": 35, "M8": 48, "M9": 49, "F": 36, "G": 37,
-                                  "M10": 50}[model]).normal(0, NOISE_MS / 1000, T.shape)
+                                  "M10": 50, "N1": 91, "N2": 92, "N3": 93}[model]).normal(0, NOISE_MS / 1000, T.shape)
     d = {"T": T, "picks": T + noise, "src": SOURCES, "rec": REC}
     np.savez(p, **d)
     return d
@@ -181,14 +195,27 @@ def norm_xz(x, z):
 
 
 class Tomo(nn.Module):
-    def __init__(self, vspan=3.0):
+    def __init__(self, vspan=3.0, ff_n=0, ff_sigma=0.0, ff_seed=0, vel_width=32, vel_depth=3):
+        """ff_n > 0: Fourier features for the v-net (PLAN_moonshot.md (a)): [sin(2 pi B u), cos(2 pi B u)] with a fixed
+        random B (ff_n x 2), entries ~ N(0, ff_sigma^2), u the normalised (x, z)."""
         super().__init__()
         self.tau = MLP(3, 64, 4)
-        self.vel = MLP(2, 32, 3)
+        self.ff_n = int(ff_n)
+        if self.ff_n:
+            g = torch.Generator().manual_seed(9000 + int(ff_seed))
+            self.register_buffer("ff_B", torch.randn(self.ff_n, 2, generator=g) * float(ff_sigma))
+        self.vel = MLP(2 * self.ff_n if self.ff_n else 2, vel_width, vel_depth)
         self.register_buffer("vspan", torch.tensor(float(vspan)))      # v in [1, 1 + vspan] km/s
 
+    def vfeat(self, x, z):
+        u = norm_xz(x, z)
+        if self.ff_n:
+            p = 2 * math.pi * u @ self.ff_B.T
+            u = torch.cat([torch.sin(p), torch.cos(p)], -1)
+        return u
+
     def v(self, x, z):
-        return 1.0 + self.vspan * torch.sigmoid(self.vel(norm_xz(x, z))[..., 0])
+        return 1.0 + self.vspan * torch.sigmoid(self.vel(self.vfeat(x, z))[..., 0])
 
     def T(self, x, z, xs):
         d = torch.sqrt((x - xs) ** 2 + z ** 2 + 1e-12)
@@ -211,7 +238,8 @@ def colloc(n, gen):
 
 
 def train(model="A", seed=0, steps=6000, n_col=2000, lam=1.0, lr=1e-3, log_every=1000, net=None, recip_lam=0.0,
-          gen_offset=1000, history=None, snap_steps=(), vlog=None, vprior=None):
+          gen_offset=1000, history=None, snap_steps=(), vlog=None, vprior=None, net_kw=None, prior=None,
+          prior_w=1.0, prior_decay=False):
     """Defaults reproduce the baseline recipe.  net: continue from these weights.  recip_lam > 0 adds a
     reciprocity loss on random surface pairs (used only as a control in the final test).
     history: optional dict, filled every 50 steps with the training loss terms and every 250 steps with held-out
@@ -219,10 +247,16 @@ def train(model="A", seed=0, steps=6000, n_col=2000, lam=1.0, lr=1e-3, log_every
     snap_steps: steps at which to store the velocity grid in history["snaps"].
     vlog: optional (z, v) well-log samples at x = WELL_X; adds a velocity misfit in units of 0.05 km/s, weight 1
     (the retrain-with-log control of PLAN_welllog.md).
-    vprior: optional (x, z, v) velocity prior points, same misfit (retrain control of PLAN_horizon.md)."""
+    vprior: optional (x, z, v) velocity prior points, same misfit (retrain control of PLAN_horizon.md).
+    net_kw: Tomo options for a new network (e.g. Fourier features).  prior: optional (x, z, v[, point weights]):
+    PLAN_moonshot.md (b), loss prior_w * mean(pw * ((v - v_prior) / 0.05)^2), linearly decaying to 0 if prior_decay.
+    net may be any module with T, v, residual and parameters (e.g. an edited, wrapped network for fine-tuning)."""
     torch.manual_seed(seed)
     gen = torch.Generator().manual_seed(gen_offset + seed)
-    net = Tomo(vspan_for(model)) if net is None else net
+    net = Tomo(vspan_for(model), **(net_kw or {})) if net is None else net
+    if prior is not None:
+        pr = [torch.as_tensor(np.asarray(a), dtype=torch.float32) for a in prior]
+        pw_ = pr[3] if len(pr) > 3 else torch.ones_like(pr[2])
     tab = torch.tensor(picks_table(dataset(model), TRAIN_SRC))
     x, z, xs, tp = tab[:, 0], tab[:, 1], tab[:, 2], tab[:, 3]
     opt = torch.optim.Adam(net.parameters(), lr=lr)
@@ -240,6 +274,9 @@ def train(model="A", seed=0, steps=6000, n_col=2000, lam=1.0, lr=1e-3, log_every
         if vprior is not None:
             px, pz, pv = (torch.as_tensor(a, dtype=torch.float32) for a in vprior)
             loss = loss + (((net.v(px, pz) - pv) / 0.05) ** 2).mean()
+        if prior is not None:
+            wk = prior_w * (1 - k / steps) if prior_decay else prior_w
+            loss = loss + wk * (pw_ * ((net.v(pr[0], pr[1]) - pr[2]) / 0.05) ** 2).mean()
         if recip_lam:
             a = 0.1 + torch.rand(n_col // 4, generator=gen) * 1.8
             b = 0.1 + torch.rand(n_col // 4, generator=gen) * 1.8
@@ -317,7 +354,14 @@ def save(net, name):
 def load(name):
     sd = torch.load(NETS / f"{name}.pt")
     sd.setdefault("vspan", torch.tensor(3.0))                         # nets saved before vspan existed
-    net = Tomo(float(sd["vspan"]))
+    kw = {}
+    if "ff_B" in sd:                                                    # Fourier-feature v-net (PLAN_moonshot.md)
+        kw = {"ff_n": sd["ff_B"].shape[0], "ff_sigma": 1.0, "vel_width": sd["vel.hidden.0.weight"].shape[0],
+              "vel_depth": sum(1 for k in sd if k.startswith("vel.hidden.") and k.endswith(".weight"))}
+    elif "vel.hidden.0.weight" in sd and sd["vel.hidden.0.weight"].shape[0] != 32:
+        kw = {"vel_width": sd["vel.hidden.0.weight"].shape[0],
+              "vel_depth": sum(1 for k in sd if k.startswith("vel.hidden.") and k.endswith(".weight"))}
+    net = Tomo(float(sd["vspan"]), **kw)
     net.load_state_dict(sd)
     return net
 

@@ -8,7 +8,7 @@ import numpy as np
 import core as C
 import vtools as T
 
-H_SEED = {"A": 71, "B": 72, "C": 73, "D": 74, "M1": 81, "M2": 82, "M3": 83, "M4": 84, "M5": 85, "M6": 86, "M7": 87, "E": 75, "M8": 88, "M9": 89, "F": 76, "G": 77, "M10": 90}
+H_SEED = {"A": 71, "B": 72, "C": 73, "D": 74, "M1": 81, "M2": 82, "M3": 83, "M4": 84, "M5": 85, "M6": 86, "M7": 87, "E": 75, "M8": 88, "M9": 89, "F": 76, "G": 77, "M10": 90, "N1": 97, "N2": 98, "N3": 99}
 
 
 def horizons(model, k=4):
@@ -99,3 +99,11 @@ class GridBlend(__import__("torch").nn.Module):
 
     def T(self, x, z, xs):
         return self.base.T(x, z, xs)
+
+    def residual(self, x, z, xs):          # PLAN_moonshot.md (c): fine-tune through the edit
+        x = x.clone().requires_grad_(True)
+        z = z.clone().requires_grad_(True)
+        import torch
+        T = self.T(x, z, xs)
+        gx, gz = torch.autograd.grad(T.sum(), (x, z), create_graph=True)
+        return self.v(x, z) ** 2 * (gx ** 2 + gz ** 2) - 1.0
