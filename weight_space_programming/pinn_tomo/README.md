@@ -179,6 +179,10 @@ prior recovers the dipping layers; the PINN stays smooth.
 
 ![Velocity sections](figures/fig_sections_strongpinn.png)
 
+All models, all three blind geologies, including the stronger PINN before and after the edit:
+
+![Velocity models](figures/fig_models_strongpinn.png)
+
 **Blind result** (new geologies F and G, plus the fresh deep Marmousi window M10):
 - **PRIMARY: PASS.**  The frozen H3 edit still improves the stronger PINN: 0.246 -> 0.212 km/s (-14%), better on
   **9/9** runs, with traveltimes slightly better.
