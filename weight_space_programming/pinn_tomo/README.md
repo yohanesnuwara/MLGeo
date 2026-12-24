@@ -340,3 +340,42 @@ cut whole-model velocity error by 38% and 19% (V5).
 
 **Caveat.**  All three synthetic geologies have velocity increasing with depth.  So a "continue the trend" prior
 favours this setup, and on real data it would be weaker still.
+
+## Moonshot: a PINN on par with conventional tomography, and an edited PINN that beats it (`PLAN_moonshot.md`)
+
+**Blind result: PARITY FAIL, MOONSHOT FAIL.**  Neither claim holds, because both require matching the held-out
+traveltimes, and the PINNs did not.  On velocity, every PINN arm beat every conventional method.
+
+**What was tried.**  Three ideas on top of the stronger PINN, with no tomography warm start anywhere:
+
+- (a) Fourier features;
+- (b) the log-and-horizon prior inside training;
+- (c) the H3 edit followed by a fine-tune that keeps the prior on.
+
+Eight design passes ran on F, G, M8 and M10, and the best unedited (P\*) and best edited (E\*) PINN were frozen by a
+pre-registered rule.  The blind run used new slices N1-N3 of the 3D elastic Marmousi model, with 3 seeds each.
+
+Blind means over 9 runs, as velocity error away from the well (km/s) / held-out traveltime error (ms):
+
+| Arm | Mean |
+|---|---|
+| E\* edited PINN | **0.332** / 6.71 |
+| S1 stronger PINN + edit | 0.340 / 5.22 |
+| P\* unedited PINN | 0.353 / 9.62 |
+| S0 stronger PINN | 0.355 / 5.08 |
+| C4 tomography + kriging | 0.466 / 4.47 |
+| C2 grid tomography | 0.472 / **3.63** |
+
+![Moonshot blind models](figures/fig_moonshot_blind.png)
+
+![Moonshot blind trade-off](figures/fig_moonshot_tradeoff.png)
+
+**Why the result split.**
+
+- **The log-and-horizon prior is poor on this model.**  The horizon tracker struggles on the steep, faulted slices.
+  On N2 the carried log extends a fast bed sideways, past where it ends.  Every method that leans on the prior pays
+  in traveltimes.
+- **Grid tomography fits the traveltimes partly with a large fast blob at depth.**  That gives a good traveltime fit
+  but a poor velocity.
+
+Design-phase figures: `figures/fig_moonshot_design_models.png` and `figures/fig_moonshot_design_tradeoff.png`.
