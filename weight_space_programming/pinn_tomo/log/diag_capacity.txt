@@ -1,0 +1,10 @@
+Capacity / consistency check on saved networks (rms ms; eikonal residual = rms of v^2|grad T|^2 - 1)
+network        T-net params  v-net params  train fit to picks  T-net held-out  v-net (FMM) held-out  eik resid
+F_s0_MP1       12801         2241          2.19                1.42            1.19                  0.01
+M10_s0_MP1     12801         2241          3.65                8.30            8.35                  0.01
+N1_s0_blindS   12801         2241          2.56                6.98            6.12                  0.02
+N2_s0_blindS   12801         2241          2.60                3.99            3.56                  0.01
+N3_s0_blindS   12801         2241          2.61                6.51            5.56                  0.02
+C2 grid tomography held-out: N1 4.91, N2 2.43, N3 3.56.  Pick noise 2 ms.
+Reading: T and v are consistent; training picks are fit at about the noise level; the gap is generalisation to
+held-out shots.  Capacity limits only where the training fit exceeds the noise level (M10).

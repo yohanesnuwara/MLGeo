@@ -11,7 +11,44 @@ The blind test of the moonshot study (`PLAN_moonshot.md`) had a split result:
 
 Both registered claims, PARITY and MOONSHOT, therefore failed on traveltimes.
 
-**Three causes, in order of size**
+**Correction, from a check on the saved networks (`log/diag_capacity.txt`).**  The first cause below is wrong as
+first written: the eikonal residual is only about 1-2%, and traveltimes through the PINN's own velocity match the
+traveltime network's.  The real gap is **generalisation between shots**:
+
+- The PINN fits its training picks at the noise level, about 2.2-2.6 ms against 2 ms of noise.  M10 is the
+  exception at 3.65 ms.
+- It predicts held-out shots worse than grid tomography, which fits the same 5 shots: on N1, 6.1 ms against 4.9.
+- Tomography's explicit smoothing, with its strength chosen so the misfit matches the noise level, generalises
+  better than the PINN's built-in smoothness bias.
+
+So **A1 is deprioritised**.  The new top priorities are:
+
+- **reciprocity** (A0);
+- **explicit, noise-calibrated regularisation of v** (A0b);
+- **a network-size scaling study** (C9b).
+
+A bigger network helps only where training fit is not yet at the noise level.
+
+### A0. Reciprocity
+
+Hold T(s -> r) = T(r -> s) for surface pairs.  The held-out shot positions are also receiver positions, so this gives
+the PINN information there without using held-out data.  It passed its own blind test earlier
+(`PLAN_reciprocity` / test B).
+
+### A0b. Explicit smoothness of v, calibrated to the noise
+
+Add lam_r * mean(|grad v|^2) at collocation points.  Choose lam_r by the discrepancy principle: the training pick
+misfit should be about 2 ms.  This is the PINN version of what makes C2 generalise.
+
+### C9b. Scaling study (design data only)
+
+- v-net width: 32, 64, 128, 256.
+- v-net depth: 3, 5, 8.
+- T-net width: 64, 128, 256.
+- 8 seeds each.
+- Plot training fit, held-out traveltime and `v_away` against size, with and without A0b.
+
+**Three causes, in order of size (first version; see the correction above)**
 
 1. **The velocity network fits the picks only indirectly.**  The traveltime network fits the picks.  The velocity
    network follows it only through the eikonal residual, so traveltimes computed through the PINN's own velocity
