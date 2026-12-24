@@ -78,3 +78,37 @@ collocation points).  No hybrid: nothing is ever initialised or trained on a tom
   - P\* against S0;
   - per-window results;
   - the number of runs where the conventional method is better on both metrics.
+
+## Design record (8 of 8 passes, `log/mpasses.jsonl`), written before the blind run
+
+Design means over F, G, M8 and M10, as velocity error away from the well (km/s) / held-out traveltime error (ms).
+X0 is unedited, X1 is with H3, and Xft is H3 plus the fine-tune.
+
+The reference is C3 at 0.190 / 2.34.  The selection rule allows a traveltime error of at most 1.10 x 2.336 = 2.570 ms.
+
+| Pass | Configuration | X0 | X1 | Xft |
+|---|---|---|---|---|
+| 1 | R5 only | 0.306 / 3.88 | 0.265 / 3.83 | 0.253 / 4.31 |
+| 2 | Fourier features (64, sigma 4, width 64) | 0.357 / 3.37 | 0.307 / 3.40 | 0.318 / 3.45 |
+| 3 | prior w 1, constant | 0.184 / 6.06 | 0.184 / 6.07 | 0.191 / 3.88 |
+| 4 | prior w 1, linear decay | 0.181 / 3.76 | 0.179 / 3.77 | 0.200 / 3.67 |
+| 5 | prior w 0.1, constant | **0.179** / 4.51 | 0.179 / 4.52 | 0.191 / 3.47 |
+| 6 | Fourier features + prior w 1, decay | 0.182 / 4.38 | 0.180 / 4.40 | 0.194 / 3.91 |
+| 7 | prior w 1, decay; fine-tune 8000 steps, lr 3e-4 | 0.181 / 3.76 | 0.179 / 3.77 | 0.214 / 3.14 |
+| 8 | as 7; fine-tune keeps the prior at w 0.03 and lam 300 | 0.181 / 3.76 | 0.179 / 3.77 | **0.178** / 3.43 |
+
+Fine-tunes in passes 1-6 ran 2000 steps at lr 1e-4.  Passes 4, 7 and 8 share the same training, so they have the same
+X0 and X1.
+
+**Disclosed change to the runner.**  `mpasses.py` gained two optional fine-tune keys, `prior_w` and `lam`, before
+pass 8.  Earlier passes do not use them and are unaffected.
+
+**Selection.**  No configuration met the traveltime condition, unedited or edited.  So, by the rule, each choice is
+the lowest mean `v_away`:
+
+- **P\* = pass 5, unedited.**  Prior w 0.1, constant, on R5: 0.1787 / 4.51.
+- **E\* = pass 8, Xft.**  Prior w 1 with linear decay on R5, then H3, then a fine-tune of 8000 steps at lr 3e-4 with
+  the prior on at w 0.03 and lam 300: 0.1782 / 3.43.
+
+**Expectation, recorded before the blind run.**  Neither choice met parity on design data, so the traveltime half of
+PARITY and of MOONSHOT is expected to fail.  The blind run is still done as registered.
