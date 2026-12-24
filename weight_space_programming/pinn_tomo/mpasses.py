@@ -62,8 +62,11 @@ def run_config(model, seed, cfg, tag, save_prefix=""):
     r["X1"] = W.wmetrics(e, model)
     ft = cfg.get("ft") or {"steps": 2000, "lr": 1e-4}
     if ft["steps"]:
-        f = C.train(model, seed, steps=ft["steps"], n_col=R5["n_col"], lam=R5["lam"], lr=ft["lr"], log_every=0, net=e,
-                    gen_offset=7000)
+        fkw = {}
+        if ft.get("prior_w"):                       # pass 8: prior kept on (small, constant) during the fine-tune
+            fkw = {"prior": prior_points(model), "prior_w": ft["prior_w"]}
+        f = C.train(model, seed, steps=ft["steps"], n_col=R5["n_col"], lam=ft.get("lam", R5["lam"]), lr=ft["lr"],
+                    log_every=0, net=e, gen_offset=7000, **fkw)
         r["Xft"] = W.wmetrics(f, model)
     r["seconds"] = round(time.time() - t)
     return r
