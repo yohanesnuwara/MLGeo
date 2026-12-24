@@ -112,3 +112,48 @@ the lowest mean `v_away`:
 
 **Expectation, recorded before the blind run.**  Neither choice met parity on design data, so the traveltime half of
 PARITY and of MOONSHOT is expected to fail.  The blind run is still done as registered.
+
+## Outcome (blind, run once: `log/final_moonshot.jsonl`, `log/final_moonshot.out`)
+
+Windows N1-N3 of the 3D elastic Marmousi model, seeds 0-2, 9 runs.  Each cell is mean velocity error away from the
+well (km/s) / mean held-out traveltime error (ms).  The conventional methods have no seed, so they have one value per
+window.
+
+| Arm | Mean | N1 | N2 | N3 |
+|---|---|---|---|---|
+| S0 stronger PINN | 0.355 / 5.08 | 0.398 / 6.13 | 0.312 / 3.60 | 0.354 / 5.51 |
+| S1 S0 + H3 | 0.340 / 5.22 | 0.396 / 6.20 | 0.283 / 3.89 | 0.342 / 5.57 |
+| P\* prior in training | 0.353 / 9.62 | 0.383 / 7.84 | 0.407 / 9.47 | 0.268 / 11.56 |
+| E\* edit + joint fine-tune | **0.332** / 6.71 | 0.363 / 6.60 | 0.360 / 6.12 | 0.272 / 7.41 |
+| C1 log along horizons | 0.506 / 12.36 | 0.749 / 8.99 | 0.326 / 9.76 | 0.444 / 18.33 |
+| C2 grid tomography | 0.472 / **3.63** | 0.728 / 4.91 | 0.263 / 2.43 | 0.424 / 3.56 |
+| C3 C2 + prior | 0.494 / 5.73 | 0.742 / 6.01 | 0.311 / 5.85 | 0.428 / 5.34 |
+| C4 C2 + kriging | 0.466 / 4.47 | 0.728 / 5.86 | 0.250 / 3.75 | 0.420 / 3.81 |
+
+**Best conventional by `v_away`:** C4 (0.466 / 4.47).
+
+- **PARITY: FAIL.**  The velocity condition is met: P\* 0.353 is below the limit of 0.489, and is in fact 24% *better*
+  than C4.  The traveltime condition is not: 9.62 ms against a limit of 4.92.
+- **MOONSHOT: FAIL.**  The velocity condition is met: E\* 0.332 against C4's 0.466, 29% lower, and lower in 6 of 9
+  runs.  The traveltime condition is not: 6.71 ms against a limit of 4.56.  C4 is better than E\* on both metrics in
+  3 of 9 runs, all on N2.
+
+**Secondary results**
+
+- **E\* against P\*:** 0.332 / 6.71 against 0.353 / 9.62.  The edit plus joint fine-tune helps on both metrics.
+- **P\* against S0:** 0.353 / 9.62 against 0.355 / 5.08.  On this model, the prior inside training gives no velocity
+  gain and nearly doubles the traveltime error.
+- **S1 against S0:** H3 helps velocity again (0.355 -> 0.340), but traveltime error is 2.8% worse.
+
+**What the blind model showed that the design data did not**
+
+- **The log-and-horizon prior is poor here.**  C1, the prior alone, is the worst arm: 18.3 ms on N3, and 0.749 km/s
+  on N1.  Every method that leans on the prior pays for it in traveltimes: C3 against C2, and P\* against S0.
+  - The plain stronger PINN (S0) already beats every conventional method on velocity.
+  - The conventional method's traveltime edge, held by C2 alone, comes from fitting the picks through a gridded
+    model directly.
+- **The design-phase choice did not transfer.**  On design data the prior inside training was the big velocity gain.
+  On the blind model it was neutral for velocity and costly for traveltimes.
+- **Conclusion.**  A PINN, edited or not, recovers velocity away from the well better than every conventional
+  method in this test, on both the design data and the blind data.  It does not yet match grid tomography's fit to
+  held-out traveltimes, so neither registered claim holds.
