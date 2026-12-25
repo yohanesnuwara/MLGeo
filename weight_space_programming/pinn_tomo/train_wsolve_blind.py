@@ -1,10 +1,10 @@
-"""Train the blind networks of PLAN_weightsolve.md (N7-N9 x seeds 0-2, recipe R5) ahead of the blind run.
+"""Train the blind networks of PLAN_weightsolve.md (N10-N12 x seeds 0-2, recipe R5) ahead of the blind run.
 Training only: nothing is scored, plotted or printed about these windows.  final_wsolve.py loads the saved nets.
 Same code path as the moonshot's S arm (C.train with R5).  2 workers at 1 thread each."""
 import multiprocessing as mp
 import time
 
-BLIND = ("N7", "N8", "N9")
+BLIND = ("N10", "N11", "N12")
 
 
 def job(args):

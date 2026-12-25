@@ -1,5 +1,5 @@
 """Blind test of PLAN_weightsolve.md.  Run once: refuses when log/final_wsolve.jsonl exists.
-Windows N7-N9 (3D elastic Marmousi, never opened) x seeds 0-2, networks trained by train_wsolve_blind.py (R5).
+Windows N10-N12 (3D elastic Marmousi, never opened) x seeds 0-2, networks trained by train_wsolve_blind.py (R5).
 Arms: S0 (unedited), W* (the frozen edit, log/wsolve_frozen.json), R* (W* on an untrained network of the same shape),
 C1-C4 (conventional, frozen).  The edit path is wspasses.run_one, the design one.  4 workers at 1 thread each."""
 import json
@@ -8,7 +8,7 @@ import multiprocessing as mp
 import numpy as np
 
 OUT_NAME = "final_wsolve.jsonl"
-BLIND = ("N7", "N8", "N9")
+BLIND = ("N10", "N11", "N12")
 CONV = ("C1", "C2", "C3", "C4")
 
 

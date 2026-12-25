@@ -93,3 +93,21 @@ trained PINN, the PINN is not what makes it work, and the result is reported tha
 4. **NETWORK MATTERS:** W\* is better than R\* on both means.
 
 Every arm is reported per window and seed, whatever the outcome.
+
+## Amendment 1 (before any freeze or blind result; nothing from the blind windows was scored or looked at)
+
+**The blind windows move from N7-N9 to N10-N12.**
+
+- **Reason:** the user's repository (`pinn-tomo-wsp`, branch `transactions-studies`) already reserves N7-N9 for its
+  paused study `PLAN_regularised.md`, at different coordinates.  This study's N7 (y = 1.8 km, x 0.0-2.0) overlaps
+  that study's N7 (y = 1.8 km, x 0.4-2.4) by 80%, and its N9 overlaps by 30%.  Running this blind test would have
+  partly opened that study's blind data.  The clash was found when the repository was cloned, after design pass 3,
+  and has nothing to do with any result.
+- **What was done with the old windows:** their 9 networks had been trained but never scored; they were deleted, with
+  their cached picks.  In this repository N7-N9 now carry the `pinn-tomo-wsp` coordinates and stay unopened.
+- **New windows** (2 x 1 km, z 0.3-1.3 km), at y positions no earlier window uses:
+  - **N10:** y = 0.9 km, x 2.8-4.8 km;
+  - **N11:** y = 2.1 km, x 0.0-2.0 km;
+  - **N12:** y = 3.3 km, x 2.8-4.8 km.
+- N13-N15 are reserved for the harness study `PLAN_llm_weightsolve.md` and must not be opened here.
+- Everything else is unchanged: arms, criteria, seeds 0-2, recipe R5.
