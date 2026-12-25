@@ -3,7 +3,7 @@
 13 design networks: N1-N3 x seeds 0-2 (*_blindS) and F, G, M8, M10 seed 0 (*_MP1).  For each: unedited (S0), edited
 (W) and the same edit on an untrained network of the same shape (R, random weights, seed 10000 + seed).
 References: C1-C4 (N1-N3 from log/final_moonshot.jsonl; F, G, M8, M10 computed once, log/conv_design_wsolve.json).
-2 workers at 1 thread each (the blind networks train on the other 2 cores)."""
+4 workers at 1 thread each (passes 1-2: 2 workers, while the blind networks trained)."""
 import json
 import multiprocessing as mp
 import sys
@@ -91,7 +91,7 @@ if __name__ == "__main__":
     done = sum(1 for _ in open(LOGF)) if LOGF.exists() else 0
     assert done < BUDGET, "pass budget used up"
     conv = conventional_refs()
-    with mp.get_context("spawn").Pool(2) as pool:
+    with mp.get_context("spawn").Pool(4) as pool:
         rows = []
         for r in pool.imap_unordered(job, [(m, s, n, edit) for m, s, n in NETS]):
             rows.append(r)

@@ -110,9 +110,10 @@ def _objective(r_d, r_p, dth, alpha, D):
     return float(r_d @ r_d + r_p @ r_p + (alpha * D * dth) @ (alpha * D * dth))
 
 
-def solve_alpha(net, ctx, names, alpha, beta, vp, wp, iters=6, shots=None):
+def solve_alpha(net, ctx, names, alpha, beta, vp, wp, iters=6, shots=None, gamma=0.0, wk=None):
     """Gauss-Newton on the chosen weights at one damping alpha.  shots: indices of training shots to fit (None: all).
-    Returns (net copy, info)."""
+    gamma, wk: function-space hold, rows sqrt(gamma) * wk * (v0 - v) / 0.05 with v0 the trained velocity at the nodes
+    (scaled like the prior: gamma = 1 gives it the data rows' total weight).  Returns (net copy, info)."""
     e = copy.deepcopy(net)
     th0 = _flat(e, names)
     th = th0.copy()
@@ -123,6 +124,7 @@ def solve_alpha(net, ctx, names, alpha, beta, vp, wp, iters=6, shots=None):
     D = None
     hist, phist = [], []
     mu = 1.0
+    v0 = node_jac_v(e)[0]
     prms = lambda v: round(float(np.sqrt((wp ** 2 * (vp - v) ** 2).sum() / max(float((wp ** 2).sum()), 1e-9))), 4)
     for it in range(iters):
         Gm, pred, obs, _ = rays(e, picks)
@@ -133,6 +135,10 @@ def solve_alpha(net, ctx, names, alpha, beta, vp, wp, iters=6, shots=None):
         sw = np.sqrt(beta * len(rd) / max(float((wp ** 2).sum()), 1e-9)) * wp / SIG_V
         Ap = sw[:, None] * J
         rp = sw * (vp - v)
+        if gamma and wk is not None:                                  # hold v where neither rays nor the log apply
+            sk = np.sqrt(gamma * len(rd) / max(float((wk ** 2).sum()), 1e-9)) * wk / SIG_V
+            Ap = np.vstack([Ap, sk[:, None] * J])
+            rp = np.concatenate([rp, sk * (v0 - v)])
         if D is None:
             D = np.linalg.norm(Ad, axis=0) / np.sqrt(len(rd)) + 1e-6
         obj = _objective(rd, rp, th - th0, alpha, D)
@@ -145,7 +151,8 @@ def solve_alpha(net, ctx, names, alpha, beta, vp, wp, iters=6, shots=None):
             _load(e, names, th + step)
             _, p2, o2, _ = rays(e, picks)
             v2, _ = node_jac_v(e)
-            o = _objective((o2 - p2) / sig, sw * (vp - v2), th + step - th0, alpha, D)
+            rp2 = sw * (vp - v2) if not (gamma and wk is not None) else np.concatenate([sw * (vp - v2), sk * (v0 - v2)])
+            o = _objective((o2 - p2) / sig, rp2, th + step - th0, alpha, D)
             if o < obj:
                 th = th + step
                 mu = max(mu / 3, 1e-3)
@@ -157,7 +164,7 @@ def solve_alpha(net, ctx, names, alpha, beta, vp, wp, iters=6, shots=None):
     _, pred, obs, _ = rays(e, picks)
     hist.append(round(1000 * float(np.sqrt(np.mean((obs - pred) ** 2))), 3))
     phist.append(prms(node_jac_v(e)[0]))
-    return e, {"alpha": alpha, "beta": beta, "misfit_ms": hist, "prior_rms": phist}
+    return e, {"alpha": alpha, "beta": beta, "gamma": gamma, "misfit_ms": hist, "prior_rms": phist}
 
 
 def node_jac_v(net):
