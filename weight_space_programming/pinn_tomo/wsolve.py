@@ -200,3 +200,16 @@ def heldout_misfit(net, ctx, k):
     one = {"src": p["src"][[k]], "rec": p["rec"], "picks": p["picks"][[k]]}
     _, pred, obs, _ = rays(net, one)
     return float(1000 * np.sqrt(np.mean((obs - pred) ** 2)))
+
+
+def loso_misfit(net, ctx, names, alpha, beta, vp, wp, gamma=0.0, wk=None, iters=3):
+    """Leave-one-training-shot-out check (truth-free): for each of the training shots, solve on the others and
+    measure the left-out shot's pick misfit (ms) through the solved velocity.  Returns (mean, per-shot list).
+    Costs one solve per training shot: use it to CHOOSE a strength (beta, gamma), then solve once on all shots."""
+    n = len(ctx["picks"]["src"])
+    out = []
+    for k in range(n):
+        keep = [i for i in range(n) if i != k]
+        e, _ = solve_alpha(net, ctx, names, alpha, beta, vp, wp, iters=iters, shots=keep, gamma=gamma, wk=wk)
+        out.append(round(heldout_misfit(e, ctx, k), 3))
+    return float(np.mean(out)), out
