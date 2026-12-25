@@ -106,6 +106,27 @@ def prior_nodes(net, ctx, L=0.5, cov_full=3.0):
     return take(np.where(inside, vh, 0.0)), take(w), s
 
 
+def prior_nodes_tied(net, ctx, cov_full=3.0):
+    """The log along the horizons, tied laterally to the network where rays are dense (H3's rule: per column, the
+    median of v_net / v_log over cells with >= 3 rays inside the log's range, smoothed over 0.2 km, clipped 0.9-1.1).
+    Returns the tied prior at the nodes, its weight inside the log's range ((1 - min(coverage/3, 1)), no distance
+    fade), the inside mask at the nodes, and s."""
+    s, _ = G.calibrate_nonet(ctx)
+    vh, inside = H.log_along_horizons(ctx, s)
+    vnet = T.vgrid(net, ctx["CX"], ctx["CZ"])
+    cov = ctx["coverage"]
+    good = inside & (cov >= 3)
+    ratio = np.ones(vh.shape[1])
+    for j in range(vh.shape[1]):
+        if good[:, j].sum() >= 5:
+            ratio[j] = np.median(vnet[good[:, j], j] / vh[good[:, j], j])
+    k = int(round(0.2 / ctx["DXC"])) | 1
+    ratio = np.clip(np.convolve(np.pad(ratio, k // 2, mode="edge"), np.ones(k) / k, mode="valid"), 0.9, 1.1)
+    take = lambda F: F[::2, ::2].ravel()
+    w = np.where(inside, 1.0 - np.clip(cov / cov_full, 0, 1), 0.0)
+    return take(np.where(inside, vh * ratio[None, :], 0.0)), take(w), take(inside.astype(float)), s
+
+
 def _objective(r_d, r_p, dth, alpha, D):
     return float(r_d @ r_d + r_p @ r_p + (alpha * D * dth) @ (alpha * D * dth))
 
