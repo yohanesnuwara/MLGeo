@@ -49,7 +49,9 @@ EM = {"N1": (1.2, 0.4, 0.3), "N2": (2.4, 2.4, 0.3), "N3": (3.6, 1.4, 0.3),     #
       "N4": (0.6, 1.4, 0.3), "N5": (3.0, 2.4, 0.3), "N6": (4.2, 0.4, 0.3),     # reserved: LLM-harness blind test, never opened
       "N7": (1.8, 0.4, 0.3), "N8": (0.3, 2.4, 0.3), "N9": (4.5, 1.4, 0.3),     # reserved: PLAN_regularised.md (pinn-tomo-wsp), never opened
       "N10": (0.9, 2.8, 0.3), "N11": (2.1, 0.0, 0.3), "N12": (3.3, 2.8, 0.3),  # PLAN_weightsolve.md blind test (amendment 1), never opened
-      "N13": (1.5, 1.4, 0.3), "N14": (3.9, 0.0, 0.3), "N15": (2.1, 2.8, 0.3)}  # reserved: PLAN_llm_weightsolve.md (harness), never opened
+      "N13": (1.5, 1.4, 0.3), "N14": (3.9, 0.0, 0.3), "N15": (2.1, 2.8, 0.3),  # reserved: PLAN_llm_weightsolve.md (harness), never opened
+      "N16": (0.0, 0.0, 0.3), "N17": (2.7, 0.0, 0.3), "N18": (4.8, 2.8, 0.3),  # reserved: PLAN_wide.md part A blind test, never opened
+      "N19": (0.9, 0.0, 0.3), "N20": (3.3, 0.0, 0.3), "N21": (3.9, 2.8, 0.3)}  # reserved: PLAN_wide.md part B (harness) blind test, never opened
 EM_FILE = ROOT / "data_em3d" / "em3d.npz"                                  # 3D elastic Marmousi P velocity, 24 m
 
 
@@ -133,7 +135,8 @@ def velocity(model, X, Z):
 LOG_SEED = {"A": 51, "B": 52, "C": 53, "D": 54, "M1": 61, "M2": 62, "M3": 63, "M4": 64, "M5": 65, "M6": 66,
             "M7": 67, "E": 55, "M8": 68, "M9": 69, "F": 56, "G": 57, "M10": 70, "N1": 94, "N2": 95, "N3": 96,
             "N4": 104, "N5": 105, "N6": 106, "N7": 114, "N8": 115, "N9": 116,
-            "N10": 131, "N11": 132, "N12": 133, "N13": 134, "N14": 135, "N15": 136}
+            "N10": 131, "N11": 132, "N12": 133, "N13": 134, "N14": 135, "N15": 136,
+            "N16": 137, "N17": 138, "N18": 139, "N19": 140, "N20": 141, "N21": 142}
 
 
 def welllog(model):
@@ -170,7 +173,8 @@ def dataset(model):
                                   "M10": 50, "N1": 91, "N2": 92, "N3": 93,
                                   "N4": 101, "N5": 102, "N6": 103,
                                   "N7": 111, "N8": 112, "N9": 113, "N10": 121, "N11": 122, "N12": 123,
-                                  "N13": 124, "N14": 125, "N15": 126}[model]).normal(0, NOISE_MS / 1000, T.shape)
+                                  "N13": 124, "N14": 125, "N15": 126,
+                                  "N16": 127, "N17": 128, "N18": 129, "N19": 130, "N20": 131, "N21": 132}[model]).normal(0, NOISE_MS / 1000, T.shape)
     d = {"T": T, "picks": T + noise, "src": SOURCES, "rec": REC}
     np.savez(p, **d)
     return d
