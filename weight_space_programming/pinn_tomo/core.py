@@ -46,7 +46,8 @@ MARM = {"M1": (1.0, 0.5), "M2": (4.0, 0.5), "M3": (6.0, 0.5),            # PLAN_
 MARM_FILE = ROOT / "data_marmousi" / "marmvel.npz"
 _marm = {}
 EM = {"N1": (1.2, 0.4, 0.3), "N2": (2.4, 2.4, 0.3), "N3": (3.6, 1.4, 0.3),     # PLAN_moonshot.md: (y, x0, z0) km
-      "N4": (0.6, 1.4, 0.3), "N5": (3.0, 2.4, 0.3), "N6": (4.2, 0.4, 0.3)}     # reserved: LLM-harness blind test, never opened
+      "N4": (0.6, 1.4, 0.3), "N5": (3.0, 2.4, 0.3), "N6": (4.2, 0.4, 0.3),     # reserved: LLM-harness blind test, never opened
+      "N7": (1.8, 0.0, 0.3), "N8": (2.7, 0.9, 0.3), "N9": (4.5, 2.8, 0.3)}     # PLAN_weightsolve.md blind test, never opened
 EM_FILE = ROOT / "data_em3d" / "em3d.npz"                                  # 3D elastic Marmousi P velocity, 24 m
 
 
@@ -129,7 +130,7 @@ def velocity(model, X, Z):
 
 LOG_SEED = {"A": 51, "B": 52, "C": 53, "D": 54, "M1": 61, "M2": 62, "M3": 63, "M4": 64, "M5": 65, "M6": 66,
             "M7": 67, "E": 55, "M8": 68, "M9": 69, "F": 56, "G": 57, "M10": 70, "N1": 94, "N2": 95, "N3": 96,
-            "N4": 104, "N5": 105, "N6": 106}
+            "N4": 104, "N5": 105, "N6": 106, "N7": 114, "N8": 115, "N9": 116}
 
 
 def welllog(model):
@@ -164,7 +165,8 @@ def dataset(model):
     noise = np.random.default_rng({"A": 11, "B": 22, "C": 33, "D": 34, "M1": 41, "M2": 42, "M3": 43, "M4": 44, "M5": 45, "M6": 46,
                                   "M7": 47, "E": 35, "M8": 48, "M9": 49, "F": 36, "G": 37,
                                   "M10": 50, "N1": 91, "N2": 92, "N3": 93,
-                                  "N4": 101, "N5": 102, "N6": 103}[model]).normal(0, NOISE_MS / 1000, T.shape)
+                                  "N4": 101, "N5": 102, "N6": 103,
+                                  "N7": 111, "N8": 112, "N9": 113}[model]).normal(0, NOISE_MS / 1000, T.shape)
     d = {"T": T, "picks": T + noise, "src": SOURCES, "rec": REC}
     np.savez(p, **d)
     return d
