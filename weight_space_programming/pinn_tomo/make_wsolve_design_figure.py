@@ -22,6 +22,8 @@ pk, p4 = P[PK - 1], P[3]
 ename = pk["edit"].split("/")[-1].split("_")[0]
 RK = {(r["model"], r["seed"]): r for r in pk["runs"]}
 R4 = {(r["model"], r["seed"]): r for r in p4["runs"]}
+import wspasses as WP
+CONV = WP.conventional_refs()
 NETS = (("M8", "M8_s0_MP1", "Marmousi M8"), ("M10", "M10_s0_MP1", "Marmousi M10"), ("N1", "N1_s0_blindS", "Marmousi N1"),
         ("N2", "N2_s0_blindS", "Marmousi N2"))
 
@@ -48,7 +50,7 @@ for gi, (m, name, gname) in enumerate(NETS):
             ("PINN + W4 weight edit", T.vgrid(e4), r4["W"], "picks + log + horizons"),
             (f"PINN + {ename} weight edit (layers first)", Ve, rk["W"], "picks + log + horizons"),
             (f"Untrained network + {ename} (control)", T.vgrid(er), rk["R"], "picks + log + horizons"),
-            ("Tomography + structural prior (C3)", Vc, rk["C3"], "picks + log + horizons")]
+            ("Tomography + structural prior (C3)", Vc, CONV[m]["C3"], "picks + log + horizons")]
     vmin, vmax = np.percentile(Vt, 1), np.percentile(Vt, 99)
     for j, (title, V, q, uses) in enumerate(mods):
         ax = axs[gi, j]
