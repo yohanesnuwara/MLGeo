@@ -111,3 +111,69 @@ Every arm is reported per window and seed, whatever the outcome.
   - **N12:** y = 3.3 km, x 2.8-4.8 km.
 - N13-N15 are reserved for the harness study `PLAN_llm_weightsolve.md` and must not be opened here.
 - Everything else is unchanged: arms, criteria, seeds 0-2, recipe R5.
+
+## Outcome (2026-12-26): EDIT and NETWORK MATTERS pass; MOONSHOT-W and STRONG fail
+
+### Design phase
+
+- **6 of 8 passes used**, all logged in `log/wspasses.jsonl`:
+
+  | Pass | Edit | v_away (km/s) | tt_fmm (ms) | Eligible |
+  |---|---|---|---|---|
+  | unedited | - | 0.339 | 4.71 | - |
+  | 1 | W1 | 0.349 | 4.43 | no |
+  | 2 | W2 | 0.334 | 4.20 | yes |
+  | 3 | W3 | 0.331 | 4.11 | no |
+  | 4 | W4 | 0.324 | 4.21 | yes |
+  | 5 | W6 | 0.297 | 4.25 | no |
+  | 6 | W7 | 0.296 | 4.17 | yes |
+
+- **W5** (strength by leave-one-shot-out) was written and timed, but never run as a pass.  Its one truth-free check
+  switched the prior off.
+- **W6/W7, "layers first":** fit the weights to the layered prior, then refit the picks.  This came from
+  diagnostic D1 in pinn-tomo-wsp (`check_prior_fit.py`): the network can draw the layers, but W4's short solve
+  doesn't get there.
+- **W7's guard** (fall back to W4 when the layered start fits the picks 3 x worse than the trained network) was set
+  from pass 5.  It separated the one failing network (4.8 x) from the others (2.1 x or less).
+- **Frozen by the registered rule:** pass 6, W7 (`log/wsolve_frozen.json`).
+
+### Blind test: N10-N12 x seeds 0-2, run once (`log/final_wsolve.jsonl`, `log/final_wsolve.out`)
+
+| Arm (mean of 9) | v_away (km/s) | tt_fmm (ms) |
+|---|---|---|
+| S0: trained PINN | 0.267 | 3.83 |
+| **W\*: + W7** | **0.262** | **3.04** |
+| R\*: untrained + W7 | 0.265 | 6.35 |
+| C1 | 0.265 | 7.20 |
+| C2 | 0.220 | 3.10 |
+| C3 | 0.248 | 3.92 |
+| C4 | **0.211** | 3.67 |
+
+| Criterion | Result | Why |
+|---|---|---|
+| EDIT | **PASS** | both errors lower than the unedited PINN (velocity only slightly: 5 of 9 networks better) |
+| MOONSHOT-W | FAIL | velocity behind the best conventional method, C4 (0.262 against 0.211) |
+| STRONG | FAIL | same reason |
+| NETWORK MATTERS | **PASS** | the trained network beats the untrained control on both errors (0.262 / 3.04 against 0.265 / 6.35); the first weight edit in these studies to pass it |
+
+**Per window:**
+- **N11:** "layers first" ran, and velocity improved on all 3 seeds (-0.024 to -0.047 km/s).
+- **N10:** "layers first" ran, but velocity got worse on all 3 seeds (+0.010 to +0.026).  The traveltimes still
+  improved slightly.
+- **N12:** the guard found the prior contradicting the picks (3.6-4.0 x) and fell back to W4.  Velocity was flat.
+
+**What it means:**
+- **W7 gives the best traveltime fit of every method,** conventional included: 3.04 ms against C2's 3.10.
+- **Its velocity gain is small,** and conventional tomography (C4, C2) is better on velocity on these windows.
+- **"Layers first" helps where the carried log is right (N11), and hurts where it isn't (N10).**  The guard catches
+  only the worst case (N12).
+- **The trained network now matters,** unlike in every earlier weight edit.
+
+### Deviations, disclosed
+
+- **The machines differ.**  Passes 1-6, the freeze and the blind run ran in the cloud session.  Four blind networks
+  (N10 seeds 0-2, N11 seed 0) were trained in the cloud.  The other five (N11 seeds 1-2, N12 seeds 0-2) were
+  trained on the user's laptop, on the CPU, with the same R5 recipe, because the cloud container kept stopping long
+  jobs.  CPU results can differ in the last digits between machines.
+- **Pass 5 (W6) and pass 6 (W7)** were run in the cloud, not on the user's machine as `RUN_LOCAL_weightsolve.md`
+  first planned.
