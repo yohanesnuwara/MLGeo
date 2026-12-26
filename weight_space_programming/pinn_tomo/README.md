@@ -379,3 +379,36 @@ Blind means over 9 runs, as velocity error away from the well (km/s) / held-out 
   but a poor velocity.
 
 Design-phase figures: `figures/fig_moonshot_design_models.png` and `figures/fig_moonshot_design_tradeoff.png`.
+
+## Weight solve "layers first" (W7): EDIT and NETWORK MATTERS pass, MOONSHOT-W fails ([`PLAN_weightsolve.md`](PLAN_weightsolve.md))
+
+**Blind result (N10-N12 x 3 seeds, run once):** the edit improves the trained PINN on both errors, and the trained
+network beats an untrained one given the same edit, for the first time in these studies.  It does not beat
+conventional tomography on velocity.
+
+**The edits:**
+- They change the velocity network's weights directly, with no retraining: Gauss-Newton solves through rays, using
+  the picks, the sonic log and the horizons.
+- They were written by Claude in the cloud session, one per design pass (6 of 8 passes used).
+- W7, frozen by the registered rule, first fits the weights to the log carried along the horizons, then refits the
+  picks.  A truth-free guard falls back to W4 when that layered start contradicts the picks.
+
+| Arm | Design (13 networks) | Unseen N10-N12 (9 networks) |
+|---|---|---|
+| Trained PINN | 0.339 / 4.71 | 0.267 / 3.83 |
+| **+ W7** | **0.296 / 4.17** | 0.262 / **3.04** |
+| Untrained network + W7 | 0.273 / 6.43 | 0.265 / 6.35 |
+| C3 tomography from the log along the horizons | 0.400 / 4.69 | 0.248 / 3.92 |
+| C4 tomography + well correction along the horizons | 0.443 / 4.04 | **0.211** / 3.67 |
+
+Velocity error away from the well (km/s) / held-out traveltime error (ms).
+
+**Verdict:**
+- **Design data:** W7 beats every conventional method on both errors.
+- **Unseen windows:** it has the best traveltime fit of any method.  But C4 and C3 have the lower velocity error.
+- **Per window:** W7 helped where the carried log was right (N11), hurt where it was wrong (N10), and the guard fell
+  back to W4 on N12.
+
+![LLM weight-edit series](figures/fig_llm_weightedit_series.png)
+
+![Design and unseen windows](figures/fig_windows_design_unseen.png)

@@ -30,6 +30,7 @@ in µs/ft.  Models: a small MLP (6-32-32-1, tanh) and TabPFN v3.5 (~219M weights
 | TabPFN, one edit chosen on design wells, blind F-5 | **4.76** | 4.80 | Failed. |
 | TabPFN, editing *procedure*, nested leave-one-family-out (4 families) | 4.29 mean | **4.17** mean | Pre-registered rule met: RMSE better on 3 of 4 families, MAE better on 4 of 4. |
 | TabPFN, editing procedure, fresh wells 15/9-19 (primary: 19SR, bad sonic removed) | **7.39** | 7.56 (+2.3%) | **Primary criterion failed.**  MAE better on all 3 wells; RMSE better on 19A (-6.1%), 19BT2 (-2.3%) and 19SR with all rows (-2.5%). |
+| PINN tomography, weight solve W7 "layers first" (Claude-written), unseen Marmousi windows N10-N12, 9 networks | 0.267 km/s, 3.83 ms | 0.262 km/s, **3.04 ms** | **Edit helps** (and beats the untrained-network control), but conventional tomography C4 is better on velocity (0.211).  See `pinn_tomo/PLAN_weightsolve.md`. |
 
 **Conclusion.**
 
